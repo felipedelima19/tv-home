@@ -61,6 +61,17 @@ final class Ui {
 
     static void mostrar(View v, boolean sim) { v.setVisibility(sim ? View.VISIBLE : View.GONE); }
 
+    /** Linha das abas (Início, Jogos, Câmeras): sempre no topo, alinhada com o relógio. */
+    static final int TOPO_ABAS = 56;
+    /** Borda esquerda da barra de apps (e da foto da esquerda do papel de parede), na grade 1920x1080. */
+    static final int MARGEM_ESQ = 120;
+    /** Espaço vertical entre os blocos da coluna da direita (data, clima, agenda). */
+    static final int VAO_COLUNA = 24;
+    /** Espaço horizontal entre as fotos do papel de parede e entre as fotos e a coluna da direita. */
+    static final int VAO_FOTOS = 48;
+    /** Linha de base da coluna da direita (fim do cartão da agenda) e das fotos com moldura, acima da barra de apps. */
+    static final int BASE_COLUNA = 815;
+
     static final int BRANCO = 0xFFFFFFFF;
     static final int BRANCO_72 = 0xB8FFFFFF;
 

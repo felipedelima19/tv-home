@@ -11,6 +11,7 @@ import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.media.tv.TvContract;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,8 +42,13 @@ public class MainActivity extends Activity {
     private static final String CONFIG = "#config";
     /** Marcador do bloco que libera memória. */
     private static final String MEMORIA = "#memoria";
+    /** Marcador do bloco que abre a TV na entrada de Config.TV_ABERTA_ENTRADA. */
+    private static final String TV_ABERTA = "#tvaberta";
+    private final List<Canais.Canal> cameras = Cameras.todas();
     private Bloco blocoMemoria;
-    private static final String[] ABAS = {"Início", "Jogos", "TV ao vivo"};
+    private static final String[] ABAS = {"Início", "Câmeras", "Jogos"};
+    /** Posição de cada aba em ABAS (a ordem na tela). */
+    private static final int ABA_INICIO = 0, ABA_CAMERAS = 1, ABA_JOGOS = 2;
     private static final Locale BR = new Locale("pt", "BR");
 
     private enum Zona { ABAS, APPS, JOGOS, TV, TODOS, AJUSTES }
@@ -64,6 +70,11 @@ public class MainActivity extends Activity {
     private int aba = 0, focoAba = 0, focoApp = 0;
     private int rodizio;
     private long climaEm = 0;
+    private Agenda agenda;
+    private Album album;
+    private long albumEm = 0;
+    private LinearLayout agendaLista;
+    private long agendaEm = 0;
 
     // jogos
     private FrameLayout jogosTela;
@@ -74,17 +85,8 @@ public class MainActivity extends Activity {
     private final List<List<Jogos.Jogo>> jJogos = new ArrayList<>();
     private int jr = 0, jc = 0;
 
-    // tv ao vivo
-    private Canais canais;
-    private Logos logos;
-    private FrameLayout tvTela;
-    private TextView tvCategoria, tvNome;
-    private LinearLayout tvLista;
-    private final List<LinearLayout> tvFilas = new ArrayList<>();
-    private final List<List<Bloco>> tvBlocos = new ArrayList<>();
-    private final List<List<Canais.Canal>> tvCanais = new ArrayList<>();
-    private int tr = 0;
-    private int[] tcol;
+    // câmeras: lista à esquerda e a câmera ao vivo num quadro à direita
+    private CamerasTela camerasTela;
 
     // todos os apps
     private final List<Bloco> todosBlocos = new ArrayList<>();
@@ -103,7 +105,10 @@ public class MainActivity extends Activity {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         Ui.escala = Math.max(dm.widthPixels, dm.heightPixels) / 1920f;
         papeis = new Papeis(this);
+        Jogos.detectar(this);
         clima = new Clima(this);
+        agenda = new Agenda(this);
+        album = new Album(this);
 
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(0xFF000000);
@@ -120,9 +125,9 @@ public class MainActivity extends Activity {
 
         List<String> r = papeis.rodizio();
         rodizio = papeis.ultimo() % Math.max(1, r.size());
-        if (!r.isEmpty()) fundo.mostrar(papeis.carregar(r.get(rodizio), 1), true);
+        if (!r.isEmpty()) mostrarFundo(r.get(rodizio), true);
         mostrarClima();
-        selecionarAba(0);
+        selecionarAba(ABA_INICIO);
         desenharFoco();
     }
 
@@ -132,46 +137,87 @@ public class MainActivity extends Activity {
         inicio = new FrameLayout(this);
         raiz.addView(inicio, new FrameLayout.LayoutParams(-1, -1));
 
-        hora = Ui.texto(this, 200, 200, Ui.BRANCO);
-        hora.setLetterSpacing(-0.03f);
-        hora.setShadowLayer(Ui.px(40), 0, Ui.px(6), 0x59000000);
-        inicio.addView(hora, Ui.em(-2, -2, 112, 96));
-
-        data = Ui.texto(this, 40, 300, Ui.BRANCO_72);
-        data.setShadowLayer(Ui.px(20), 0, Ui.px(2), 0x59000000);
-        inicio.addView(data, Ui.em(-2, -2, 122, 316));
-
+        // coluna da direita: relógio, clima e agenda (a esquerda fica para as fotos do papel de parede)
         LinearLayout clm = new LinearLayout(this);
         clm.setOrientation(LinearLayout.VERTICAL);
         clm.setGravity(Gravity.END);
+
+        // relógio solto no topo, alinhado à direita com o texto de dentro dos cartões (mesmo recuo do padding)
+        hora = Ui.texto(this, 120, 200, Ui.BRANCO);
+        hora.setLetterSpacing(-0.03f);
+        hora.setShadowLayer(Ui.px(30), 0, Ui.px(4), 0x59000000);
+        hora.setGravity(Gravity.END);
+        hora.setPadding(0, 0, Ui.px(22), 0);
+        clm.addView(hora, new LinearLayout.LayoutParams(-1, -2));
+
+        data = Ui.texto(this, 30, 300, Ui.BRANCO_72);
+        data.setShadowLayer(Ui.px(16), 0, Ui.px(2), 0x59000000);
+        data.setGravity(Gravity.END);
+        data.setPadding(0, 0, Ui.px(26), 0);
+        LinearLayout.LayoutParams lda = new LinearLayout.LayoutParams(-1, -2);
+        lda.topMargin = Ui.px(6);
+        lda.bottomMargin = Ui.px(Ui.VAO_COLUNA);
+        clm.addView(data, lda);
+
+        // clima num cartão de vidro igual ao da agenda
+        LinearLayout cartaoClima = new LinearLayout(this);
+        cartaoClima.setOrientation(LinearLayout.VERTICAL);
+        cartaoClima.setGravity(Gravity.CENTER_HORIZONTAL);
+        cartaoClima.setPadding(Ui.px(26), Ui.px(10), Ui.px(26), Ui.px(14));
+        cartaoClima.setBackground(vidro());
+        clm.addView(cartaoClima, new LinearLayout.LayoutParams(-1, -2));
+
+        // cidade à esquerda (alinhada com "hoje") e o tempo agora à direita (alinhado com o último dia)
         LinearLayout agora = new LinearLayout(this);
         agora.setGravity(Gravity.CENTER_VERTICAL);
-        iconeClima = new IconeClima(this);
-        agora.addView(iconeClima, new LinearLayout.LayoutParams(Ui.px(84), Ui.px(84)));
-        temp = Ui.texto(this, 96, 200, Ui.BRANCO);
-        LinearLayout.LayoutParams lt = new LinearLayout.LayoutParams(-2, -2);
-        lt.leftMargin = Ui.px(18);
-        agora.addView(temp, lt);
-        clm.addView(agora);
         TextView cidade = Ui.texto(this, 28, 400, Ui.BRANCO_72);
         cidade.setText(Config.CIDADE);
-        LinearLayout.LayoutParams lc = new LinearLayout.LayoutParams(-2, -2);
-        lc.topMargin = Ui.px(8);
-        clm.addView(cidade, lc);
+        agora.addView(cidade, new LinearLayout.LayoutParams(0, -2, 1f));
+        iconeClima = new IconeClima(this);
+        agora.addView(iconeClima, new LinearLayout.LayoutParams(Ui.px(72), Ui.px(72)));
+        temp = Ui.texto(this, 80, 200, Ui.BRANCO);
+        LinearLayout.LayoutParams lt = new LinearLayout.LayoutParams(-2, -2);
+        lt.leftMargin = Ui.px(16);
+        agora.addView(temp, lt);
+        cartaoClima.addView(agora, new LinearLayout.LayoutParams(-1, -2));
         dias = new LinearLayout(this);
         LinearLayout.LayoutParams ld = new LinearLayout.LayoutParams(-2, -2);
-        ld.topMargin = Ui.px(22);
-        clm.addView(dias, ld);
-        inicio.addView(clm, Ui.noTopoDireita(120, 110));
+        ld.topMargin = Ui.px(4);
+        cartaoClima.addView(dias, ld);
+        // 39: o topo dos números do relógio fica na mesma linha do topo do texto das abas (medido na tela: y=76)
+        inicio.addView(clm, Ui.noTopoDireita(120, 39));
+
+        // cartão de vidro da agenda: mesma largura do bloco do clima, logo abaixo dele
+        agendaLista = new LinearLayout(this);
+        agendaLista.setOrientation(LinearLayout.VERTICAL);
+        agendaLista.setPadding(Ui.px(26), Ui.px(16), Ui.px(26), Ui.px(16));
+        agendaLista.setBackground(vidro());
+        agendaLista.setVisibility(View.GONE);
+        FrameLayout.LayoutParams la = Ui.noTopoDireita(120, 400);
+        la.width = Ui.px(360);
+        inicio.addView(agendaLista, la);
+        clm.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) agendaLista.getLayoutParams();
+            // o cartão vai sempre até a linha de base (alinhado com a base das fotos), com qualquer número de eventos
+            int largura = Math.max(Ui.px(300), r - l), topo = b + Ui.px(Ui.VAO_COLUNA), altura = Ui.px(Ui.BASE_COLUNA) - topo;
+            if (lp.width == largura && lp.topMargin == topo && lp.height == altura) return;
+            lp.width = largura;
+            lp.topMargin = topo;
+            lp.height = altura;
+            agendaLista.post(() -> {
+                agendaLista.setLayoutParams(lp);
+                mostrarAgenda(agendaEventos); // a altura livre mudou: refaz a lista
+            });
+        });
     }
 
     private void montarOutraAba() {
         outraAba = new FrameLayout(this);
         outraTitulo = Ui.texto(this, 76, 600, Ui.BRANCO);
-        outraAba.addView(outraTitulo, Ui.em(-2, -2, 120, 150));
+        outraAba.addView(outraTitulo, Ui.em(-2, -2, 120, 174));
         TextView sub = Ui.texto(this, 32, 300, Ui.BRANCO_72);
         sub.setText("Em breve");
-        outraAba.addView(sub, Ui.em(-2, -2, 122, 260));
+        outraAba.addView(sub, Ui.em(-2, -2, 122, 284));
         outraAba.setVisibility(View.GONE);
         raiz.addView(outraAba, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -195,7 +241,7 @@ public class MainActivity extends Activity {
         le.leftMargin = Ui.px(16);
         linhaAbas.addView(eng, le);
         abas.add(eng);
-        raiz.addView(linhaAbas, Ui.em(-2, -2, 108, 690));
+        raiz.addView(linhaAbas, Ui.em(-2, -2, 108, Ui.TOPO_ABAS)); // sempre no topo, em todas as abas
     }
 
     private void montarApps() {
@@ -203,6 +249,11 @@ public class MainActivity extends Activity {
         linhaApps.setClipChildren(false);
         linhaApps.setClipToPadding(false);
         PackageManager pm = getPackageManager();
+        Bloco tv = new Bloco(this, TV_ABERTA, Config.TV_ABERTA_NOME);
+        Bitmap banTv = banner(pm, Config.TV_ABERTA_BANNER);
+        if (banTv != null) tv.comBanner(banTv);
+        else tv.comDesenho(Desenhos.tv(), Config.TV_ABERTA_NOME);
+        adicionarBloco(tv);
         for (String[] a : APPS) {
             if (intencao(a[0]) == null) continue;
             Bloco bl = new Bloco(this, a[0], a[1]);
@@ -220,6 +271,17 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams lp = Ui.em(-2, -2, 120, 1080 - 100 - 127);
         raiz.addView(linhaApps, lp);
         raiz.setClipChildren(false);
+    }
+
+    /** A barra não cabe na tela com muitos apps: desliza para manter o bloco em foco visível. */
+    private int inicioApps;
+
+    private void rolarApps() {
+        if (linhaApps == null) return;
+        int visiveis = (1920 - 2 * 120 + 24) / (225 + 24);
+        if (focoApp < inicioApps) inicioApps = focoApp;
+        else if (focoApp >= inicioApps + visiveis) inicioApps = focoApp - visiveis + 1;
+        linhaApps.animate().translationX(-Ui.px(inicioApps * (225 + 24))).setDuration(220).start();
     }
 
     private void adicionarBloco(Bloco bl) {
@@ -245,9 +307,9 @@ public class MainActivity extends Activity {
 
         jogoSistema = Ui.texto(this, 22, 600, Ui.BRANCO_72);
         jogoSistema.setLetterSpacing(0.22f);
-        jogosTela.addView(jogoSistema, Ui.em(-2, -2, 122, 150));
+        jogosTela.addView(jogoSistema, Ui.em(-2, -2, 122, 174));
         jogoNome = Ui.texto(this, 76, 600, Ui.BRANCO);
-        jogosTela.addView(jogoNome, Ui.em(-2, -2, 118, 186));
+        jogosTela.addView(jogoNome, Ui.em(-2, -2, 118, 210));
         LinearLayout meta = new LinearLayout(this);
         jogoAno = chip();
         jogoJog = chip();
@@ -257,7 +319,7 @@ public class MainActivity extends Activity {
         meta.addView(jogoAno);
         meta.addView(jogoJog);
         meta.addView(jogoFalta);
-        jogosTela.addView(meta, Ui.em(-2, -2, 120, 288));
+        jogosTela.addView(meta, Ui.em(-2, -2, 120, 312));
 
         FrameLayout janela = new FrameLayout(this);
         janela.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);
@@ -267,8 +329,8 @@ public class MainActivity extends Activity {
         prateleira.setClipChildren(false);
         prateleira.setPadding(0, Ui.px(20), 0, 0);
         janela.addView(prateleira, Ui.em(Ui.px(1920), Ui.px(3000), 0, 0));
-        FrameLayout.LayoutParams lj = new FrameLayout.LayoutParams(-1, Ui.px(1080 - 360));
-        lj.topMargin = Ui.px(360);
+        FrameLayout.LayoutParams lj = new FrameLayout.LayoutParams(-1, Ui.px(1080 - 384));
+        lj.topMargin = Ui.px(384);
         jogosTela.addView(janela, lj);
 
         Jogos.Sistema atual = null;
@@ -367,116 +429,29 @@ public class MainActivity extends Activity {
         fila.animate().translationX(tx).setDuration(220).start();
     }
 
-    // ---------------- tv ao vivo ----------------
+    // ---------------- câmeras ----------------
 
     private void montarTv() {
-        canais = new Canais(this);
-        logos = new Logos(this);
-        tvTela = new FrameLayout(this);
-        View sombra = new View(this);
-        sombra.setBackgroundColor(0x66000000);
-        tvTela.addView(sombra, new FrameLayout.LayoutParams(-1, -1));
-        tvCategoria = Ui.texto(this, 22, 600, Ui.BRANCO_72);
-        tvCategoria.setLetterSpacing(0.22f);
-        tvTela.addView(tvCategoria, Ui.em(-2, -2, 122, 150));
-        tvNome = Ui.texto(this, 76, 600, Ui.BRANCO);
-        tvTela.addView(tvNome, Ui.em(-2, -2, 118, 186));
-
-        FrameLayout janela = new FrameLayout(this);
-        janela.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);
-        janela.setClipToOutline(true);
-        tvLista = new LinearLayout(this);
-        tvLista.setOrientation(LinearLayout.VERTICAL);
-        tvLista.setClipChildren(false);
-        tvLista.setPadding(0, Ui.px(24), 0, 0);
-        janela.addView(tvLista, Ui.em(Ui.px(8000), Ui.px(4000), 0, 0));
-        FrameLayout.LayoutParams lj = new FrameLayout.LayoutParams(-1, Ui.px(1080 - 330));
-        lj.topMargin = Ui.px(330);
-        tvTela.addView(janela, lj);
-
-        for (java.util.Map.Entry<String, List<Canais.Canal>> e : canais.porCategoria.entrySet()) {
-            TextView t = Ui.texto(this, 24, 600, Ui.BRANCO_72);
-            t.setLetterSpacing(0.22f);
-            t.setText(e.getKey().toUpperCase(BR));
-            LinearLayout.LayoutParams lt = new LinearLayout.LayoutParams(-2, -2);
-            lt.leftMargin = Ui.px(122);
-            lt.bottomMargin = Ui.px(18);
-            tvLista.addView(t, lt);
-            LinearLayout fila = new LinearLayout(this);
-            fila.setClipChildren(false);
-            fila.setClipToPadding(false);
-            fila.setPadding(Ui.px(120), 0, 0, 0);
-            LinearLayout.LayoutParams lf = new LinearLayout.LayoutParams(-2, -2);
-            lf.bottomMargin = Ui.px(40);
-            tvLista.addView(fila, lf);
-            List<Bloco> bl = new ArrayList<>();
-            for (Canais.Canal c : e.getValue()) {
-                final Bloco b = new Bloco(this, null, c.nome).comLogo(null, c.nome);
-                LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(Ui.px(260), Ui.px(146));
-                lb.rightMargin = Ui.px(30);
-                fila.addView(b, lb);
-                bl.add(b);
-                logos.carregar(c.logo, bm -> b.comLogo(bm, c.nome));
-            }
-            tvFilas.add(fila);
-            tvBlocos.add(bl);
-            tvCanais.add(e.getValue());
-        }
-        tcol = new int[tvBlocos.size()];
-        tvTela.setVisibility(View.GONE);
-        raiz.addView(tvTela, new FrameLayout.LayoutParams(-1, -1));
-        new Thread(canais::atualizarSePreciso).start();
-    }
-
-    private void abrirCanalApp(Canais.Canal c) {
-        Intent i = null;
-        if (c.link != null) {
-            i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(c.link)).setPackage(c.app);
-            if (getPackageManager().resolveActivity(i, 0) == null) i = null;
-        }
-        if (i == null) i = intencao(c.app);
-        if (i == null) return;
-        try {
-            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception ignored) {}
-    }
-
-    private void mostrarCanal() {
-        if (tvCanais.isEmpty()) return;
-        Canais.Canal c = tvCanais.get(tr).get(tcol[tr]);
-        tvCategoria.setText(c.categoria.toUpperCase(BR));
-        tvNome.setText(c.nome);
-        // vertical: fileira atual sempre na mesma altura
-        LinearLayout fila = tvFilas.get(tr);
-        View rotulo = tvLista.getChildAt(tvLista.indexOfChild(fila) - 1);
-        tvLista.animate().translationY(-Math.max(0, rotulo.getTop() - Ui.px(24))).setDuration(260).start();
-        // horizontal: rola a fileira para o canal focado ficar à vista
-        View alvo = tvBlocos.get(tr).get(tcol[tr]);
-        float tx = fila.getTranslationX();
-        int largura = Ui.px(1920);
-        if (alvo.getRight() + tx > largura - Ui.px(120)) tx = -(alvo.getRight() - largura + Ui.px(120));
-        if (alvo.getLeft() + tx < Ui.px(120)) tx = -(alvo.getLeft() - Ui.px(120));
-        if (alvo.getWidth() == 0 || tx > 0) tx = 0; // ainda sem layout, ou não precisa rolar
-        fila.animate().translationX(tx).setDuration(220).start();
+        camerasTela = new CamerasTela(this, cameras);
+        camerasTela.setVisibility(View.GONE);
+        raiz.addView(camerasTela, new FrameLayout.LayoutParams(-1, -1));
     }
 
     // ---------------- abas e foco ----------------
 
     private void selecionarAba(int i) {
         aba = i;
-        boolean ini = i == 0;
+        boolean ini = i == ABA_INICIO;
         Ui.mostrar(inicio, ini);
         Ui.mostrar(linhaApps, ini);
         Ui.mostrar(outraAba, i >= 3);
-        Ui.mostrar(jogosTela, i == 1);
-        Ui.mostrar(tvTela, i == 2);
+        Ui.mostrar(jogosTela, i == ABA_JOGOS);
+        Ui.mostrar(camerasTela, i == ABA_CAMERAS);
+        if (i == ABA_CAMERAS) camerasTela.ativar();
+        else camerasTela.desativar();
         if (i >= 3) outraTitulo.setText(ABAS[i]);
-        if (i == 1) mostrarJogo();
-        if (i == 2) mostrarCanal();
+        if (i == ABA_JOGOS) mostrarJogo();
         fundo.definirSombra(ini);
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) linhaAbas.getLayoutParams();
-        lp.topMargin = Ui.px(ini ? 690 : 40);
-        linhaAbas.setLayoutParams(lp);
     }
 
     private void desenharFoco() {
@@ -499,12 +474,11 @@ public class MainActivity extends Activity {
             }
         }
         for (int i = 0; i < blocos.size(); i++) blocos.get(i).focar(zona == Zona.APPS && i == focoApp);
+        rolarApps();
         for (int l = 0; l < jLinhas.size(); l++)
             for (int c = 0; c < jLinhas.get(l).size(); c++)
                 jLinhas.get(l).get(c).focar(zona == Zona.JOGOS && l == jr && c == jc);
-        for (int l = 0; l < tvBlocos.size(); l++)
-            for (int c = 0; c < tvBlocos.get(l).size(); c++)
-                tvBlocos.get(l).get(c).focar(zona == Zona.TV && l == tr && c == tcol[l]);
+        camerasTela.focar(zona == Zona.TV);
     }
 
     @Override
@@ -527,26 +501,26 @@ public class MainActivity extends Activity {
                     int n = Math.max(0, Math.min(abas.size() - 1, focoAba + dx));
                     focoAba = n;
                     if (n < ABAS.length) selecionarAba(n);
-                } else if (dy > 0 && aba == 0 && focoAba < ABAS.length) {
+                } else if (dy > 0 && aba == ABA_INICIO && focoAba < ABAS.length) {
                     zona = Zona.APPS;
-                } else if (dy > 0 && aba == 1 && focoAba == 1) {
+                } else if (dy > 0 && aba == ABA_JOGOS && focoAba == ABA_JOGOS) {
                     zona = Zona.JOGOS;
-                } else if (dy > 0 && aba == 2 && focoAba == 2 && !tvBlocos.isEmpty()) {
+                } else if (dy > 0 && aba == ABA_CAMERAS && focoAba == ABA_CAMERAS && camerasTela.temCameras()) {
                     zona = Zona.TV;
                 } else if (ok && focoAba == ABAS.length) {
                     abrirAjustes();
-                } else if (voltar && aba != 0) {
-                    focoAba = 0;
-                    selecionarAba(0);
+                } else if (voltar && aba != ABA_INICIO) {
+                    focoAba = ABA_INICIO;
+                    selecionarAba(ABA_INICIO);
                 }
                 break;
             case JOGOS:
-                if (voltar) { zona = Zona.ABAS; focoAba = 1; break; }
+                if (voltar) { zona = Zona.ABAS; focoAba = ABA_JOGOS; break; }
                 if (dx != 0) jc = Math.max(0, Math.min(jLinhas.get(jr).size() - 1, jc + dx));
                 if (dy > 0 && jr < jLinhas.size() - 1) { jr++; jc = Math.min(jc, jLinhas.get(jr).size() - 1); }
                 if (dy < 0) {
                     if (jr > 0) { jr--; jc = Math.min(jc, jLinhas.get(jr).size() - 1); }
-                    else { zona = Zona.ABAS; focoAba = 1; }
+                    else { zona = Zona.ABAS; focoAba = ABA_JOGOS; }
                 }
                 if (ok) {
                     Jogos.Jogo j = jJogos.get(jr).get(jc);
@@ -562,24 +536,8 @@ public class MainActivity extends Activity {
                 mostrarJogo();
                 break;
             case TV:
-                if (voltar) { zona = Zona.ABAS; focoAba = 2; break; }
-                if (dx != 0) tcol[tr] = Math.max(0, Math.min(tvBlocos.get(tr).size() - 1, tcol[tr] + dx));
-                if (dy > 0 && tr < tvBlocos.size() - 1) tr++;
-                if (dy < 0) { if (tr > 0) tr--; else { zona = Zona.ABAS; focoAba = 2; } }
-                if (ok) {
-                    Canais.Canal c = tvCanais.get(tr).get(tcol[tr]);
-                    if (c.app != null) {
-                        abrirCanalApp(c);
-                    } else {
-                        // o player só percorre os canais que tocam aqui dentro
-                        List<Canais.Canal> tocaveis = new ArrayList<>();
-                        for (Canais.Canal x : tvCanais.get(tr)) if (x.app == null) tocaveis.add(x);
-                        PlayerActivity.lista = tocaveis;
-                        PlayerActivity.atual = tocaveis.indexOf(c);
-                        startActivity(new Intent(this, PlayerActivity.class));
-                    }
-                }
-                mostrarCanal();
+                if (voltar || (dy != 0 && !camerasTela.mover(dy))) { zona = Zona.ABAS; focoAba = ABA_CAMERAS; break; }
+                if (ok) camerasTela.telaCheia();
                 break;
             case APPS:
                 if (dx != 0) focoApp = Math.max(0, Math.min(blocos.size() - 1, focoApp + dx));
@@ -602,6 +560,14 @@ public class MainActivity extends Activity {
                     h.postDelayed(() -> blocoMemoria.comDesenho(Desenhos.memoria(), "Liberar memória"), 5000);
                 });
             }).start();
+            return;
+        }
+        if (TV_ABERTA.equals(b.pacote)) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        TvContract.buildChannelUriForPassthroughInput(Config.TV_ABERTA_ENTRADA))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
             return;
         }
         if (CONFIG.equals(b.pacote)) {
@@ -814,6 +780,14 @@ public class MainActivity extends Activity {
         }
         ajustes.addView(grade, Ui.em(-2, -2, 120, 400));
 
+        TextView fotos = Ui.texto(this, 30, 500, Ui.BRANCO);
+        fotos.setText("Atualizar fotos");
+        fotos.setPadding(Ui.px(30), Ui.px(12), Ui.px(30), Ui.px(14));
+        fotos.setTag("fotos");
+        TextView eventos = Ui.texto(this, 30, 500, Ui.BRANCO);
+        eventos.setText("Atualizar eventos");
+        eventos.setPadding(Ui.px(30), Ui.px(12), Ui.px(30), Ui.px(14));
+        eventos.setTag("eventos");
         TextView tv = Ui.texto(this, 30, 500, Ui.BRANCO);
         tv.setText("Configurações da TV");
         tv.setPadding(Ui.px(30), Ui.px(12), Ui.px(30), Ui.px(14));
@@ -823,15 +797,19 @@ public class MainActivity extends Activity {
         mem.setPadding(Ui.px(30), Ui.px(12), Ui.px(30), Ui.px(14));
         mem.setTag("memoria");
         LinearLayout botoes = new LinearLayout(this);
-        LinearLayout.LayoutParams lb1 = new LinearLayout.LayoutParams(-2, -2);
-        lb1.rightMargin = Ui.px(16);
-        botoes.addView(mem, lb1);
+        for (TextView b : new TextView[]{fotos, eventos, mem}) {
+            LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(-2, -2);
+            lb.rightMargin = Ui.px(16);
+            botoes.addView(b, lb);
+        }
         botoes.addView(tv, new LinearLayout.LayoutParams(-2, -2));
         ajustes.addView(botoes, Ui.em(-2, -2, 110, 760));
         memAviso = Ui.texto(this, 28, 400, Ui.BRANCO_72);
         memAviso.setText(Memoria.livreMb(this) + " MB livres");
         ajustes.addView(memAviso, Ui.em(-2, -2, 122, 840));
         List<View> ultima = new ArrayList<>();
+        ultima.add(fotos);
+        ultima.add(eventos);
         ultima.add(mem);
         ultima.add(tv);
         ajLinhas.add(ultima);
@@ -844,6 +822,23 @@ public class MainActivity extends Activity {
     }
 
     private TextView memAviso;
+
+    /** Linha de aviso embaixo dos botões dos Ajustes (memória, fotos, eventos). */
+    private void avisoAjustes(String texto) {
+        if (memAviso != null && ajustes != null) memAviso.setText(texto);
+    }
+
+    /** Remonta os Ajustes (a grade de fotos mudou) mantendo o foco na fileira de botões. */
+    private void reabrirAjustes() {
+        int col = ajColuna;
+        boolean nosBotoes = ajLinha == ajLinhas.size() - 1;
+        abrirAjustes();
+        if (nosBotoes) {
+            ajLinha = ajLinhas.size() - 1;
+            ajColuna = Math.min(col, ajLinhas.get(ajLinha).size() - 1);
+        }
+        desenharAjustes();
+    }
 
     private void liberarMemoria() {
         memAviso.setText("Liberando…");
@@ -876,6 +871,10 @@ public class MainActivity extends Activity {
                 agendarTroca();
             } else if ("memoria".equals(tag)) {
                 liberarMemoria();
+            } else if ("fotos".equals(tag)) {
+                atualizarFotos(true);
+            } else if ("eventos".equals(tag)) {
+                atualizarEventos();
             } else if ("tv".equals(tag)) {
                 try {
                     startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -941,11 +940,16 @@ public class MainActivity extends Activity {
             if (r.size() > 1) {
                 rodizio = (rodizio + 1) % r.size();
                 papeis.guardarUltimo(rodizio);
-                fundo.mostrar(papeis.carregar(r.get(rodizio), 1), false);
+                mostrarFundo(r.get(rodizio), false);
             }
             agendarTroca();
         }
     };
+
+    /** Telas com moldura ficam paradas (alinhadas com a barra de apps e a agenda); as demais se movem devagar. */
+    private void mostrarFundo(String nome, boolean instantaneo) {
+        fundo.mostrar(papeis.carregar(nome, 1), instantaneo, Papeis.parado(nome));
+    }
 
     private void agendarTroca() {
         h.removeCallbacks(trocar);
@@ -966,7 +970,8 @@ public class MainActivity extends Activity {
             col.setGravity(Gravity.END);
             TextView nome = Ui.texto(this, 24, 400, Ui.BRANCO_72);
             try {
-                nome.setText(semana.format(entrada.parse(d.data)).replace(".", ""));
+                nome.setText(d.data.equals(java.time.LocalDate.now().toString())
+                        ? "hoje" : semana.format(entrada.parse(d.data)).replace(".", ""));
             } catch (Exception e) {
                 nome.setText("");
             }
@@ -974,8 +979,21 @@ public class MainActivity extends Activity {
             t.setText(d.max + "°  " + d.min + "°");
             col.addView(nome);
             col.addView(t);
+            if (d.chuva >= 0) {
+                TextView ch = Ui.texto(this, 22, 400, Ui.BRANCO_72);
+                ch.setText(d.chuva + "%");
+                Drawable g = Desenhos.gota();
+                g.setBounds(0, 0, Ui.px(13), Ui.px(18));
+                g.setAlpha(0xB8);
+                ch.setCompoundDrawables(g, null, null, null);
+                ch.setCompoundDrawablePadding(Ui.px(6));
+                // mesma largura das linhas de cima (padrão da coluna), senão a coluna encolhe e corta a mínima
+                LinearLayout.LayoutParams lc = new LinearLayout.LayoutParams(-1, -2);
+                lc.topMargin = Ui.px(2);
+                col.addView(ch, lc);
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.leftMargin = Ui.px(34);
+            if (dias.getChildCount() > 0) lp.leftMargin = Ui.px(30); // espaço só entre colunas: a fileira fica centrada
             dias.addView(col, lp);
         }
     }
@@ -987,6 +1005,145 @@ public class MainActivity extends Activity {
                 climaEm = System.currentTimeMillis();
                 h.post(this::mostrarClima);
             }
+        }).start();
+    }
+
+    // ---------------- agenda ----------------
+
+    /** Fundo dos cartões da coluna da direita (clima e agenda). */
+    private static GradientDrawable vidro() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x26FFFFFF);
+        g.setCornerRadius(Ui.px(28));
+        g.setStroke(Ui.px(1.5f), 0x47FFFFFF);
+        return g;
+    }
+
+    private List<Ics.Evento> agendaEventos = new ArrayList<>();
+
+    /** Cartão da agenda: tamanho do horário e do título do evento, espaço antes de cada evento e entre as duas linhas. */
+    private static final int AG_HORA = 18, AG_NOME = 22, AG_VAO = 9, AG_VAO_NOME = 2;
+
+    private void mostrarAgenda(List<Ics.Evento> todos) {
+        agendaEventos = todos;
+        // título no estilo das etiquetas (maiúsculas espaçadas); se não couber, aperta só o espaço entre as letras
+        TextView titulo = Ui.texto(this, 18, 600, Ui.BRANCO_72);
+        titulo.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        String textoTitulo = "AGENDA DA FAMÍLIA (PRÓX EVENTOS)";
+        titulo.setText(textoTitulo);
+        int larguraTitulo = ((FrameLayout.LayoutParams) agendaLista.getLayoutParams()).width
+                - agendaLista.getPaddingLeft() - agendaLista.getPaddingRight();
+        for (float ls = 0.2f; ls >= 0f; ls -= 0.02f) {
+            titulo.setLetterSpacing(ls);
+            if (titulo.getPaint().measureText(textoTitulo) <= larguraTitulo) break;
+        }
+        // só os eventos que cabem no cartão (até a linha de base), pela altura real das linhas
+        int topo = ((FrameLayout.LayoutParams) agendaLista.getLayoutParams()).topMargin;
+        int livre = Ui.px(Ui.BASE_COLUNA) - topo - agendaLista.getPaddingTop() - agendaLista.getPaddingBottom()
+                - titulo.getLineHeight();
+        int porEvento = Ui.px(AG_VAO + AG_VAO_NOME) + Ui.texto(this, AG_HORA, 400, 0).getLineHeight()
+                + Ui.texto(this, AG_NOME, 500, 0).getLineHeight();
+        List<Ics.Evento> eventos = todos.subList(0, Math.max(0, Math.min(todos.size(), livre / porEvento)));
+        agendaLista.removeAllViews();
+        Ui.mostrar(agendaLista, !eventos.isEmpty());
+        if (eventos.isEmpty()) return;
+        agendaLista.addView(titulo, new LinearLayout.LayoutParams(-1, -2));
+        java.time.ZonedDateTime agora = java.time.ZonedDateTime.now();
+        for (Ics.Evento e : eventos) {
+            TextView quando = Ui.texto(this, AG_HORA, 400, Ui.BRANCO_72);
+            quando.setText(quando(e, agora));
+            LinearLayout.LayoutParams lq = new LinearLayout.LayoutParams(-1, -2);
+            lq.topMargin = Ui.px(AG_VAO);
+            agendaLista.addView(quando, lq);
+            TextView nome = Ui.texto(this, AG_NOME, 500, Ui.BRANCO);
+            nome.setText(e.titulo);
+            nome.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams ln = new LinearLayout.LayoutParams(-1, -2);
+            ln.topMargin = Ui.px(AG_VAO_NOME);
+            agendaLista.addView(nome, ln);
+        }
+    }
+
+    /** "Agora", "Hoje 19:00", "Amanhã · dia todo", "sáb 25/10 10:00". */
+    private static String quando(Ics.Evento e, java.time.ZonedDateTime agora) {
+        if (!e.diaInteiro && !e.inicio.isAfter(agora)) return "Agora";
+        java.time.ZonedDateTime ini = e.inicio.withZoneSameInstant(agora.getZone());
+        java.time.LocalDate dia = ini.toLocalDate(), hoje = agora.toLocalDate();
+        if (dia.isBefore(hoje)) dia = hoje; // dia inteiro que começou antes e ainda não acabou
+        String d;
+        if (dia.equals(hoje)) d = "Hoje";
+        else if (dia.equals(hoje.plusDays(1))) d = "Amanhã";
+        else d = java.time.format.DateTimeFormatter.ofPattern("EEE dd/MM", BR).format(dia).replace(".", "");
+        return e.diaInteiro ? d + " · dia todo" : d + " " + java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(ini);
+    }
+
+    private final Runnable cicloAgenda = new Runnable() {
+        @Override
+        public void run() {
+            if (Agenda.configurada()) {
+                boolean baixar = System.currentTimeMillis() - agendaEm >= 30 * 60000L;
+                new Thread(() -> {
+                    // primeiro a cópia guardada (aparece na hora), depois a versão nova do servidor
+                    List<Ics.Evento> l = agenda.proximos(5);
+                    h.post(() -> mostrarAgenda(l));
+                    if (baixar && agenda.baixar()) {
+                        agendaEm = System.currentTimeMillis();
+                        List<Ics.Evento> novos = agenda.proximos(5);
+                        h.post(() -> mostrarAgenda(novos));
+                    }
+                }).start();
+            }
+            h.postDelayed(this, 5 * 60000L);
+        }
+    };
+
+    /** Confere o álbum do iCloud a cada 3 horas (e ao abrir); quando muda, troca o fundo na hora. */
+    private final Runnable cicloAlbum = new Runnable() {
+        @Override
+        public void run() {
+            if (Album.configurado() && System.currentTimeMillis() - albumEm >= 3 * 3600000L) atualizarFotos(false);
+            h.postDelayed(this, 30 * 60000L);
+        }
+    };
+
+    /** Busca o álbum agora; com avisar, mostra o resultado na linha de aviso dos Ajustes. */
+    private void atualizarFotos(boolean avisar) {
+        if (!Album.configurado()) { avisoAjustes("Nenhum álbum configurado"); return; }
+        albumEm = System.currentTimeMillis();
+        if (avisar) avisoAjustes("Atualizando fotos…");
+        new Thread(() -> {
+            boolean mudou = album.sincronizar();
+            h.post(() -> {
+                if (mudou) {
+                    boolean vazio = papeis.rodizio().isEmpty();
+                    papeis.recarregar();
+                    List<String> r = papeis.rodizio();
+                    if (!r.isEmpty()) {
+                        rodizio = vazio ? 0 : rodizio % r.size();
+                        mostrarFundo(r.get(rodizio), vazio);
+                    }
+                    if (ajustes != null) reabrirAjustes(); // a grade de papéis de parede mudou
+                }
+                if (avisar) avisoAjustes(album.falhou ? "Não consegui acessar o álbum (sem internet?)"
+                        : mudou ? "Fotos atualizadas: " + album.telas + " telas no rodízio" : "O álbum não tem novidades");
+            });
+        }).start();
+    }
+
+    /** Baixa a agenda agora e mostra o resultado na linha de aviso dos Ajustes. */
+    private void atualizarEventos() {
+        if (!Agenda.configurada()) { avisoAjustes("Nenhuma agenda configurada"); return; }
+        avisoAjustes("Atualizando eventos…");
+        new Thread(() -> {
+            boolean ok = agenda.baixar();
+            if (ok) agendaEm = System.currentTimeMillis();
+            List<Ics.Evento> l = agenda.proximos(5);
+            h.post(() -> {
+                mostrarAgenda(l);
+                avisoAjustes(!ok ? "Não consegui acessar a agenda (sem internet?)"
+                        : l.isEmpty() ? "Agenda atualizada: nenhum evento próximo"
+                        : "Agenda atualizada: " + l.size() + (l.size() == 1 ? " próximo evento" : " próximos eventos"));
+            });
         }).start();
     }
 
@@ -1003,10 +1160,13 @@ public class MainActivity extends Activity {
         super.onStart();
         h.post(relogio);
         h.post(cicloClima);
+        h.post(cicloAgenda);
+        h.post(cicloAlbum);
         agendarTroca();
         fundo.retomar();
         atualizarJogos();
-        if (aba == 1) mostrarJogo();
+        if (aba == ABA_JOGOS) mostrarJogo();
+        if (aba == ABA_CAMERAS) camerasTela.ativar(); // volta da tela cheia: retoma a prévia
     }
 
     @Override
@@ -1014,6 +1174,7 @@ public class MainActivity extends Activity {
         super.onStop();
         h.removeCallbacksAndMessages(null);
         fundo.pausar();
+        camerasTela.desativar();
     }
 
     @Override
@@ -1022,7 +1183,7 @@ public class MainActivity extends Activity {
         // botão Home: volta sempre para o Início
         if (todos != null && todos.getVisibility() == View.VISIBLE) fecharTodos();
         if (ajustes != null) { raiz.removeView(ajustes); ajustes = null; }
-        selecionarAba(0);
+        selecionarAba(ABA_INICIO);
         zona = Zona.APPS;
         desenharFoco();
     }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="botoes_descricao">Faz os botões YouTube, Netflix e Prime Video do controle abrirem esses apps e o botão TV abrir a Claro TV (HDMI 4) (a TCL entregava essa tarefa à tela do Google TV, que está desativada). Só trata essas teclas; as outras passam direto.</string>
+    <string name="botoes_nome">Botões de apps do controle</string>
+</resources>

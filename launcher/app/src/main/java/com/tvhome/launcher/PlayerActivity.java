@@ -21,14 +21,16 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.rtsp.RtspMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** TV ao vivo em tela cheia. ↑ ↓ troca de canal, OK mostra o nome, Voltar sai. */
+/** TV ao vivo e câmeras (RTSP) em tela cheia. ↑ ↓ troca de canal, OK mostra o nome, Voltar sai. */
 public class PlayerActivity extends Activity {
     static List<Canais.Canal> lista;
     static int atual;
@@ -72,7 +74,11 @@ public class PlayerActivity extends Activity {
         raiz.addView(faixa, lf);
         setContentView(raiz);
 
-        player = new ExoPlayer.Builder(this).build();
+        ExoPlayer.Builder construtor = new ExoPlayer.Builder(this);
+        if (camera(lista.get(atual)))
+            // câmera: buffer curto para a imagem chegar quase em tempo real
+            construtor.setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(800, 2500, 300, 300).build());
+        player = construtor.build();
         player.setVideoSurfaceView(tela);
         player.addListener(new Player.Listener() {
             @Override
@@ -106,8 +112,19 @@ public class PlayerActivity extends Activity {
         tocar();
     }
 
+    private static boolean camera(Canais.Canal c) { return c.url != null && c.url.regionMatches(true, 0, "rtsp://", 0, 7); }
+
     private void tocar() {
         Canais.Canal c = lista.get(atual);
+        if (camera(c)) {
+            // RTP por TCP passa melhor pelo Wi-Fi e por roteadores que bloqueiam UDP; usuário/senha vêm do próprio endereço
+            player.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(8000)
+                    .createMediaSource(MediaItem.fromUri(Uri.parse(c.url))));
+            player.prepare();
+            player.setPlayWhenReady(true);
+            mostrarFaixa("Conectando…", false);
+            return;
+        }
         Map<String, String> cab = new HashMap<>(c.cabecalhos);
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)

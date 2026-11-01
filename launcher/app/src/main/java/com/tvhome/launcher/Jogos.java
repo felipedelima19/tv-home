@@ -12,10 +12,27 @@ import java.io.File;
  * No fliperama o nome do .zip tem que ser o nome oficial do jogo (kof97.zip, mslugx.zip...), senão o FinalBurn Neo não reconhece.
  */
 final class Jogos {
-    static final String PASTA = "/storage/emulated/0/Android/media/com.retroarch/Jogos";
-    static final String RETROARCH = "com.retroarch";
+    /** RetroArch da Play Store: o normal ou o "Plus" (com.retroarch.aarch64, que também traz núcleos de 32 bits). */
+    private static final String[] PACOTES = {"com.retroarch", "com.retroarch.aarch64"};
     private static final String ATIVIDADE = "com.retroarch.browser.retroactivity.RetroActivityFuture";
-    private static final String CONFIG = "/storage/emulated/0/Android/data/com.retroarch/files/retroarch.cfg";
+    private static volatile String retroarch = PACOTES[0];
+
+    /** Descobre qual RetroArch está instalado. Chamar antes de usar as pastas. */
+    static void detectar(Context c) {
+        for (String p : PACOTES) {
+            try {
+                c.getPackageManager().getApplicationInfo(p, 0);
+                retroarch = p;
+                return;
+            } catch (Exception ignored) {}
+        }
+    }
+
+    static String retroarch() { return retroarch; }
+
+    static String pasta() { return "/storage/emulated/0/Android/media/" + retroarch + "/Jogos"; }
+
+    private static String externo() { return "/storage/emulated/0/Android/data/" + retroarch + "/files"; }
 
     enum Sistema {
         SNES("Super Nintendo", "SNES", "libsnes9x.so", new String[]{".sfc", ".smc", ".zip"}),
@@ -49,7 +66,7 @@ final class Jogos {
 
         File rom() {
             for (String ext : sistema.extensoes) {
-                File f = new File(PASTA + "/" + sistema.pasta + "/" + arquivo + ext);
+                File f = new File(pasta() + "/" + sistema.pasta + "/" + arquivo + ext);
                 if (f.isFile()) return f;
             }
             return null;
@@ -84,21 +101,21 @@ final class Jogos {
         if (rom == null) return false;
         android.content.pm.ApplicationInfo ra;
         try {
-            ra = c.getPackageManager().getApplicationInfo(RETROARCH, 0);
+            ra = c.getPackageManager().getApplicationInfo(retroarch, 0);
         } catch (Exception e) {
             return false;
         }
         Intent i = new Intent(Intent.ACTION_MAIN);
-        i.setComponent(new ComponentName(RETROARCH, ATIVIDADE));
+        i.setComponent(new ComponentName(retroarch, ATIVIDADE));
         i.putExtra("ROM", rom.getAbsolutePath());
         // os núcleos vêm dentro do próprio app da Play Store (pasta de bibliotecas nativas)
         i.putExtra("LIBRETRO", ra.nativeLibraryDir + "/" + j.sistema.nucleo);
-        i.putExtra("CONFIGFILE", CONFIG);
+        i.putExtra("CONFIGFILE", externo() + "/retroarch.cfg");
         i.putExtra("IME", "com.android.inputmethod.latin/.LatinIME");
         i.putExtra("DATADIR", ra.dataDir);
         i.putExtra("APK", ra.sourceDir);
         i.putExtra("SDCARD", "/storage/emulated/0");
-        i.putExtra("EXTERNAL", "/storage/emulated/0/Android/data/com.retroarch/files");
+        i.putExtra("EXTERNAL", externo());
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         try {
             c.startActivity(i);

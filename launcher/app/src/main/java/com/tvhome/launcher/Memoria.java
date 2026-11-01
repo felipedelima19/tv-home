@@ -30,7 +30,7 @@ final class Memoria {
         List<ApplicationInfo> apps = pm.getInstalledApplications(0);
         for (ApplicationInfo ai : apps) {
             String p = ai.packageName;
-            if (p.equals(c.getPackageName()) || p.equals(Jogos.RETROARCH)) continue;
+            if (p.equals(c.getPackageName()) || p.equals(Jogos.retroarch())) continue;
             try {
                 am.killBackgroundProcesses(p);
             } catch (Exception ignored) {}

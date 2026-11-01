@@ -4,17 +4,39 @@ package com.tvhome.launcher;
 final class Config {
 
     /** Cidade do clima (Open-Meteo, sem chave). */
-    static final String CIDADE = "São Paulo";
-    static final double LATITUDE = -23.55;
-    static final double LONGITUDE = -46.63;
+    static final String CIDADE = "Guarulhos";
+    static final double LATITUDE = -23.46;
+    static final double LONGITUDE = -46.53;
 
     /** Apps fixos da barra do Início: {pacote, nome}. Só aparecem os que estiverem instalados. */
     static final String[][] APPS = {
+            {"com.apple.atve.androidtv.appletv", "Apple TV"},
             {"com.google.android.youtube.tv", "YouTube"},
             {"com.netflix.ninja", "Netflix"},
+            {"com.globo.globotv", "Globoplay"},
             {"com.disney.disneyplus", "Disney+"},
+            {"com.wbd.stream", "HBO Max"},
             {"com.amazon.amazonvideo.livingroom", "Prime Video"},
     };
+
+    /** Primeiro bloco da barra: abre sempre esta entrada de TV (na TCL, HDMI 4 = HW18, onde está o aparelho da Claro). */
+    static final String TV_ABERTA_NOME = "Claro TV";
+    static final String TV_ABERTA_ENTRADA = "com.tcl.tvinput/.TvPassThroughService/HW18";
+    /** O bloco usa o banner oficial deste app (se estiver instalado); senão, um ícone de TV. */
+    static final String TV_ABERTA_BANNER = "br.com.claro.now.smarttvclient";
+
+    /**
+     * Botões de apps do controle TCL: {código da tecla, pacote}. A TCL mandava a tela do Google TV abrir esses apps;
+     * com ela desativada, o serviço Botoes faz isso. Códigos vistos no log da TV (TclShortCutKeyManager/InputReader).
+     */
+    static final String[][] BOTOES = {
+            {"190", "com.google.android.youtube.tv"},        // YouTube: KEYCODE_BUTTON_3
+            {"4062", "com.netflix.ninja"},                  // Netflix: tecla própria da TCL
+            {"4099", "com.amazon.amazonvideo.livingroom"},  // Prime Video: tecla própria da TCL
+    };
+
+    /** Botão "TV" do controle TCL (tecla 4001): abre a entrada TV_ABERTA_ENTRADA, como o bloco Claro TV. */
+    static final int BOTAO_TV = 4001;
 
     private Config() {}
 }

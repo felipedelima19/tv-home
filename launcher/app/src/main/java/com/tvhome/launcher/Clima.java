@@ -16,18 +16,20 @@ final class Clima {
     private static final String URL_CLIMA = "https://api.open-meteo.com/v1/forecast"
             + "?latitude=" + Config.LATITUDE + "&longitude=" + Config.LONGITUDE
             + "&current=temperature_2m,weather_code,is_day"
-            + "&daily=temperature_2m_max,temperature_2m_min,weather_code"
+            + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"
             + "&timezone=America%2FSao_Paulo&forecast_days=4";
 
     static final class Dia {
         String data;
         int max, min, codigo;
+        int chuva = -1; // chance de chuva no dia, em %; -1 = sem dado
     }
 
     int temperatura = Integer.MIN_VALUE;
     int codigo;
     boolean dia = true;
-    final Dia[] proximos = new Dia[3];
+    /** Hoje e os próximos 3 dias. */
+    final Dia[] proximos = new Dia[4];
 
     private final SharedPreferences prefs;
 
@@ -70,12 +72,14 @@ final class Clima {
             JSONObject d = j.getJSONObject("daily");
             JSONArray datas = d.getJSONArray("time"), max = d.getJSONArray("temperature_2m_max"),
                     min = d.getJSONArray("temperature_2m_min"), cod = d.getJSONArray("weather_code");
-            for (int i = 0; i < 3 && i + 1 < datas.length(); i++) {
+            JSONArray chuva = d.optJSONArray("precipitation_probability_max");
+            for (int i = 0; i < proximos.length && i < datas.length(); i++) {
                 Dia dia = new Dia();
-                dia.data = datas.getString(i + 1);
-                dia.max = (int) Math.round(max.getDouble(i + 1));
-                dia.min = (int) Math.round(min.getDouble(i + 1));
-                dia.codigo = cod.getInt(i + 1);
+                dia.data = datas.getString(i);
+                dia.max = (int) Math.round(max.getDouble(i));
+                dia.min = (int) Math.round(min.getDouble(i));
+                dia.codigo = cod.getInt(i);
+                if (chuva != null && !chuva.isNull(i)) dia.chuva = chuva.getInt(i);
                 proximos[i] = dia;
             }
             temperatura = (int) Math.round(atual.getDouble("temperature_2m"));

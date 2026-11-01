@@ -4,4 +4,5 @@ launcher/app/src/main/assets/wallpapers/
 launcher/app/src/main/assets/canais.json
 retroarch/cheats/
 *.apk
+launcher/segredos.properties
 __pycache__/

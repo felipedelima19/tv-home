@@ -32,23 +32,24 @@ final class Fundo extends FrameLayout {
         definirSombra(true);
     }
 
-    /** Escurece em cima e embaixo; mais forte fora do Início. */
+    /** Escurece a foto inteira de leve (texto legível sobre fotos claras), mais em cima e embaixo; mais forte fora do Início. */
     void definirSombra(boolean inicio) {
         int[] cores = inicio
-                ? new int[]{0x73000000, 0x00000000, 0x00000000, 0xC7000000}
+                ? new int[]{0xA1000000, 0x59000000, 0x59000000, 0xD4000000}
                 : new int[]{0xA6000000, 0x8C000000, 0x8C000000, 0xD9000000};
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cores);
         sombra.setBackground(g);
     }
 
-    void mostrar(Bitmap b, boolean instantaneo) {
+    void mostrar(Bitmap b, boolean instantaneo, boolean parado) {
         if (b == null) return;
         int nova = 1 - frente;
         ImageView v = camadas[nova];
         Bitmap antigo = bitmaps[nova];
         v.setImageBitmap(b);
         bitmaps[nova] = b;
-        mover(nova);
+        if (parado) parar(nova);
+        else mover(nova);
         v.animate().cancel();
         camadas[frente].animate().cancel();
         if (instantaneo) {
@@ -75,6 +76,16 @@ final class Fundo extends FrameLayout {
 
     void retomar() {
         for (AnimatorSet s : movimento) if (s != null) s.resume();
+    }
+
+    /** Sem zoom nem deslocamento: o arquivo aparece pixel a pixel como foi montado. */
+    private void parar(int i) {
+        if (movimento[i] != null) { movimento[i].cancel(); movimento[i] = null; }
+        ImageView v = camadas[i];
+        v.setScaleX(1f);
+        v.setScaleY(1f);
+        v.setTranslationX(0);
+        v.setTranslationY(0);
     }
 
     private void mover(int i) {

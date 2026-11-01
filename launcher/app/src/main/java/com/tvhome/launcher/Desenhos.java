@@ -70,6 +70,63 @@ final class Desenhos {
         };
     }
 
+    /** Televisor com pezinho. */
+    static Drawable tv() {
+        return new Base() {
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float w = b.width(), h = b.height();
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(w * 0.08f);
+                c.drawRoundRect(new android.graphics.RectF(b.left, b.top + h * 0.1f, b.right, b.top + h * 0.74f), w * 0.08f, w * 0.08f, p);
+                c.drawLine(b.left + w * 0.3f, b.top + h * 0.92f, b.left + w * 0.7f, b.top + h * 0.92f, p);
+            }
+        };
+    }
+
+    /** Câmera de vídeo: corpo com lente e visor triangular. */
+    static Drawable camera() {
+        return new Base() {
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float w = b.width(), h = b.height();
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(w * 0.08f);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                c.drawRoundRect(new android.graphics.RectF(b.left + w * 0.04f, b.top + h * 0.26f, b.left + w * 0.68f, b.top + h * 0.78f), w * 0.1f, w * 0.1f, p);
+                android.graphics.Path t = new android.graphics.Path();
+                t.moveTo(b.left + w * 0.68f, b.top + h * 0.44f);
+                t.lineTo(b.right - w * 0.04f, b.top + h * 0.3f);
+                t.lineTo(b.right - w * 0.04f, b.top + h * 0.74f);
+                t.lineTo(b.left + w * 0.68f, b.top + h * 0.6f);
+                c.drawPath(t, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(b.left + w * 0.36f, b.top + h * 0.52f, w * 0.1f, p);
+            }
+        };
+    }
+
+    /** Gota de chuva. */
+    static Drawable gota() {
+        return new Base() {
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float w = b.width(), h = b.height(), cx = b.exactCenterX();
+                float r = w * 0.36f, cy = b.bottom - r - h * 0.04f;
+                android.graphics.Path p2 = new android.graphics.Path();
+                p2.moveTo(cx, b.top + h * 0.04f);
+                p2.quadTo(cx + r * 1.05f, cy - r * 0.55f, cx + r, cy);
+                p2.arcTo(new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), 0, 180);
+                p2.quadTo(cx - r * 1.05f, cy - r * 0.55f, cx, b.top + h * 0.04f);
+                p.setStyle(Paint.Style.FILL);
+                c.drawPath(p2, p);
+            }
+        };
+    }
+
     static Drawable marca() {
         return new Base() {
             @Override

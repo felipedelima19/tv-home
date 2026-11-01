@@ -1,5 +1,15 @@
 plugins { id "com.android.application" }
 
+// Links secretos (agenda, câmeras) ficam fora do git, em launcher/segredos.properties.
+def segredos = new Properties()
+def arqSegredos = rootProject.file("segredos.properties")
+if (arqSegredos.exists()) arqSegredos.withReader("UTF-8") { segredos.load(it) }
+def textoJava = { String s -> "\"" + s.trim().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"" }
+// camera.1=Nome|rtsp://usuario:senha@ip:554/caminho  (uma por linha, na ordem do número)
+def cameras = segredos.stringPropertyNames().findAll { it.startsWith("camera.") }
+        .sort { (it - "camera.").isInteger() ? (it - "camera.").toInteger() : 999 }
+        .collect { segredos.getProperty(it).trim() }.join("\n")
+
 android {
     namespace "com.tvhome.launcher"
     compileSdk 35
@@ -9,16 +19,21 @@ android {
         targetSdk 35
         versionCode 1
         versionName "1.0"
+        buildConfigField "String", "AGENDA_URL", textoJava(segredos.getProperty("agenda.url", ""))
+        buildConfigField "String", "CAMERAS", textoJava(cameras)
+        buildConfigField "String", "FOTOS_URL", textoJava(segredos.getProperty("fotos.url", ""))
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
     aaptOptions { noCompress "jpg" }
+    buildFeatures { buildConfig true }
 }
 
 dependencies {
     def media3 = "1.5.1"
     implementation "androidx.media3:media3-exoplayer:$media3"
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-exoplayer-rtsp:$media3"
 }
