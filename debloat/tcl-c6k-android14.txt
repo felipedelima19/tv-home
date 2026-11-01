@@ -1,0 +1,32 @@
+# Limpeza testada numa TCL C6K (Smart TV Pro G08, Google TV, Android 14, 2 GB de RAM, MediaTek 32 bits)
+# Tudo DESATIVADO (pm disable-user), nada apagado. Para desfazer: TV_HOST=<ip> bash debloat/desfazer.sh debloat/tcl-c6k-android14.txt
+# Resultado nessa TV: memória disponível de ~690 MB para ~980 MB depois de reiniciar (junto com a tela inicial nova).
+#
+# NÃO entram (a TV precisa): com.tcl.tv, com.tcl.tvinput, com.tvos, tv.mopa.ginga (TV digital), com.tcl.ttvs,
+# com.tcl.systemserver, com.tcl.autopair, com.tcl.globalkeyoverlay, com.google.android.katniss (botão de voz),
+# com.tcl.exhibit (tem uma "tela minimalista"), teclados, Play Store, GMS, WebViews, com.tcl.UpdatePeripheral.
+
+# TCL: propaganda, telemetria e conteúdo empurrado
+com.tcl.waterfall.overseas       # vitrine de conteúdo
+com.tcl.channelplus              # canais FAST da TCL
+com.tcl.tv.tclhome_passive       # empurra conteúdo na tela inicial ao ligar
+com.tcl.partnercustomizer        # fileiras de parceiros na tela inicial
+com.tcl.messagebox               # mensagens/promoções da TCL
+com.tcl.usercenter               # conta TCL
+com.tcl.esticker                 # adesivos do modo loja
+com.tcl.logkit                   # coleta de logs
+com.tcl.smartalexa               # Alexa da TCL
+
+# Google que não é usado
+com.google.android.feedback                  # envio de feedback
+android.autoinstalls.config.google.gtvpai    # instala apps de parceiros sozinho
+
+# Extras sem uso numa TV (opcional)
+com.tcl.ocean.instructions       # manual na tela
+com.tcl.gamebar                  # barra de jogo (reativar se usar modo jogo de console)
+com.tcl.gallery                  # galeria TCL
+com.tcl.hearaid                  # auxílio auditivo
+com.android.printspooler         # impressão
+com.google.android.marvin.talkback           # leitor de tela (acessibilidade)
+com.google.android.youtube.tvmusic           # YouTube Music
+com.google.android.play.games                # Play Games
