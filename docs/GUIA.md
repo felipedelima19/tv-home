@@ -14,7 +14,9 @@ Ferramentas no computador: `adb` (Android SDK platform-tools), JDK 17 ou 21, And
 4. `adb connect <ip>:5555` → a TV pergunta "Permitir depuração?" → **Sempre permitir**.
 5. Backup: `pm list packages -f`, `settings list global|secure|system`, um `screencap`.
 
-> O IP muda quando a TV religa ou troca de Wi-Fi para cabo. Se a conexão cair, procure de novo. Uma reserva de DHCP no roteador resolve.
+> O IP muda quando a TV religa ou troca de Wi-Fi para cabo. Se a conexão cair, procure de novo (ex.: `nc -z` na porta 5555 em cada IP da rede). Uma reserva de DHCP no roteador resolve.
+
+> **Android 14 (TCL C6K)**: a opção "Depuração por Wi-Fi" abre uma porta aleatória que exige pareamento; a porta 5555 da depuração USB funciona direto. No macOS, se `adb connect` responder "No route to host" mas `nc -z <ip> 5555` conectar, reinicie o adb (`adb kill-server && adb start-server`).
 
 ## Etapa 1 — Diagnóstico
 
@@ -31,16 +33,35 @@ Para outra marca: liste com `pm list packages -s -e` e `dumpsys meminfo`, monte 
 
 Desfazer: `TV_HOST=<ip> bash debloat/desfazer.sh`.
 
+**TCL C6K / Android 14**: use `debloat/tcl-c6k-android14.txt` (`TV_HOST=<ip> bash debloat/aplicar.sh debloat/tcl-c6k-android14.txt`). Nessa TV também zeramos as animações (`settings put global window_animation_scale 0`, idem `transition_animation_scale` e `animator_duration_scale`) e desligamos o protetor de tela (`settings put secure screensaver_enabled 0`, `screensaver_activate_on_sleep 0`, `screensaver_activate_on_dock 0`). Guarde os valores antigos (`settings get ...`) antes de mudar.
+
 ## Etapa 3 — Tela inicial (`launcher/`)
 
-1. Edite `launcher/app/src/main/java/com/tvhome/launcher/Config.java` (cidade, latitude/longitude, apps da barra).
-2. `python tools/baixar_recursos.py` (papéis de parede + capas).
-3. Compile: crie `launcher/local.properties` com `sdk.dir=<caminho do SDK>` e rode `./gradlew assembleDebug` (com `JAVA_HOME` apontando para o JDK 17/21).
-4. `adb install -r launcher/app/build/outputs/apk/debug/app-debug.apk`
-5. `adb shell cmd package set-home-activity com.tvhome.launcher/.MainActivity`
-6. `adb shell appops set com.tvhome.launcher MANAGE_EXTERNAL_STORAGE allow` (para ver quais jogos existem).
+1. Edite `launcher/app/src/main/java/com/tvhome/launcher/Config.java` (cidade, latitude/longitude, apps da barra, `TV_ABERTA_*` para o primeiro bloco abrir uma entrada HDMI, `BOTOES`/`BOTAO_TV` para os botões do controle).
+2. Copie `launcher/segredos.exemplo.properties` para `launcher/segredos.properties` e preencha o que quiser (agenda, álbum, câmeras). Esse arquivo fica fora do git, mas vai dentro do APK.
+3. `python tools/baixar_recursos.py` (capas dos jogos e papéis de parede de exemplo). Sem Pillow: as capas podem ser convertidas com `sips` no macOS. Para usar **suas** fotos sem álbum: coloque-as numa pasta e rode `bash tools/preparar_papeis.sh <pasta>`.
+4. Compile: crie `launcher/local.properties` com `sdk.dir=<caminho do SDK>` e rode `./gradlew assembleDebug` (com `JAVA_HOME` apontando para o JDK 17/21).
+5. `adb install -r launcher/app/build/outputs/apk/debug/app-debug.apk`
+6. `adb shell cmd package set-home-activity com.tvhome.launcher/.MainActivity`
+7. `adb shell appops set com.tvhome.launcher MANAGE_EXTERNAL_STORAGE allow` (para ver quais jogos existem).
+
+Para descobrir a entrada HDMI do primeiro bloco: `adb shell dumpsys tv_input` (na TCL C6K: `com.tcl.tvinput/.TvPassThroughService/HW15..HW18` = HDMI 1..4). Teste com `adb shell am start -a android.intent.action.VIEW -d "content://android.media.tv/passthrough/<id com / trocado por %2F>"`.
 
 Como funciona: Java puro, tudo desenhado numa grade 1920×1080 e escalado. Navegação feita à mão em `dispatchKeyEvent` (mais previsível na TV do que o foco do Android). Os ícones dos apps são o **banner oficial** de cada app (`PackageManager.getApplicationBanner`). Papel de parede com fade e movimento lento; troca a cada 1/5/15/60 min (Ajustes ⚙). Clima pelo Open-Meteo, guardado para funcionar sem internet. Bloco **Liberar memória**: `killBackgroundProcesses` em tudo menos o RetroArch.
+
+### Tela inicial: o que fica onde
+
+- **Coluna da direita**: relógio (alinhado ao topo das abas), cartão do clima (cidade, agora, hoje + 3 dias com chance de chuva) e cartão da agenda (só os eventos que cabem até a linha de base, alinhada com as fotos).
+- **Área das fotos**: à esquerda da coluna, encostada na linha dos apps. Fotos em pé vão em pares (na ordem da data); deitadas e quadradas, sozinhas; cortes de até 30% para preencher a área, senão a foto aparece inteira. Essas telas ficam paradas (sem o zoom lento) para manter os alinhamentos.
+- **Atualização**: clima e agenda a cada 30 min, álbum a cada 3 h, sempre que a tela inicial está visível. Nos Ajustes ⚙ há **Atualizar fotos** e **Atualizar eventos** para forçar na hora.
+
+### Agenda (link iCal)
+
+`agenda.url` no `segredos.properties`. iCloud: Calendário → (i) na agenda → **Agenda Pública** → Compartilhar Link (só quem criou a agenda vê essa opção). Google: Configurações → a agenda → **Endereço secreto no formato iCal**. O leitor (`Ics.java`) entende fusos, dia inteiro, repetições (diária/semanal/mensal/anual, BYDAY, BYMONTHDAY, COUNT, UNTIL), datas excluídas e ocorrências editadas.
+
+### Álbum do iCloud no papel de parede
+
+`fotos.url` no `segredos.properties`, link `https://photos.icloud.com/shared/album/<código>` de um **Álbum Compartilhado** com **Site Público** ligado. Não é API documentada: `Album.java` faz o mesmo que o site (`records/resolve` público → token anônimo → `records/query` com `CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted`), baixa a versão JPEG média (já girada) e monta telas 1920×1080 em `files/album/`. Vídeos são ignorados; no máximo 50 fotos.
 
 ### Etapa 3b — Tirar a tela do Google TV
 
@@ -50,9 +71,20 @@ Só depois de testar o launcher: `TV_HOST=<ip> bash debloat/aplicar.sh debloat/t
 - Ao desativar `com.google.android.apps.tv.launcherx`, o Home passa a abrir uma tela invisível de "recuperação" do assistente de configuração (`com.google.android.tungsten.setupwraith/.RecoveryActivity`). O shell não consegue desativar só essa activity, então desativa-se o pacote inteiro (ele volta sozinho num reset de fábrica).
 - Confira: `dumpsys activity activities | grep mResumedActivity` depois de apertar Home e depois de reiniciar.
 
+### Etapa 3c — Botões do controle (YouTube, Netflix, Prime Video, TV)
+
+Na TCL, quem abre esses apps é a tela do Google TV: `KEYCODE_BUTTON_3` (YouTube) é tecla global do `launcherx`, e o gerenciador de atalhos da TCL pede ao `launcherx` para abrir o Prime (`com.google.global_button.ACTION_LAUNCH_APP`). Sem o Google TV, os botões param. A home traz o serviço de acessibilidade `Botoes`, que trata só as teclas de `Config.BOTOES` (abre o app) e `Config.BOTAO_TV` (abre a entrada HDMI do primeiro bloco). Ative uma vez:
+
+```
+adb shell settings put secure enabled_accessibility_services com.tvhome.launcher/com.tvhome.launcher.Botoes
+adb shell settings put secure accessibility_enabled 1
+```
+
+(ou em Configurações → Acessibilidade). Códigos na TCL C6K: YouTube 190, Netflix 4062, Prime Video 4099, TV 4001. Para descobrir os de outro controle: `adb logcat | grep -E "TIDD: keyCode|TclShortCutKeyManager"` e aperte o botão. Teclas enviadas pelo `adb shell input` **não** passam pela acessibilidade: teste com o controle de verdade.
+
 ## Etapa 4 — Jogos
 
-1. Instale o **RetroArch da Play Store**. Se o botão "Instalar" parecer não fazer nada, é porque a Play Store abre um aviso "Conecte um gamepad" → **Continuar**.
+1. Instale o **RetroArch da Play Store** (o normal `com.retroarch` ou o **Plus** `com.retroarch.aarch64`, que também traz os núcleos de 32 bits; a home detecta qual está instalado e usa a pasta `Android/media/<pacote>/Jogos`). Se o botão "Instalar" parecer não fazer nada, é porque a Play Store abre um aviso "Conecte um gamepad" → **Continuar**.
 2. Abra o RetroArch uma vez e espere a barra "Extraindo base.apk" terminar.
 3. A versão da Play Store **não tem permissão de armazenamento**: ela só lê a pasta dela. Os jogos ficam em
    `/sdcard/Android/media/com.retroarch/Jogos/{SNES,Fliperama,PS1}`.
@@ -77,7 +109,13 @@ Só depois de testar o launcher: `TV_HOST=<ip> bash debloat/aplicar.sh debloat/t
 - Pelo adb dá para "jogar": `KEYCODE_BUTTON_SELECT` (ficha), `KEYCODE_BUTTON_START`, `KEYCODE_BUTTON_A`.
 - O log do RetroArch não vai para o logcat: ligue `log_to_file = "true"` temporariamente e leia `Android/media/com.retroarch/RetroArch/logs/retroarch.log`.
 
-## Etapa 5 — TV ao vivo
+## Etapa 5 — Câmeras (aba Câmeras)
+
+`camera.N=Nome|rtsp://usuario:senha@ip:554/caminho` no `segredos.properties`. A aba mostra a lista à esquerda (bolinha verde na câmera exibida) e a imagem ao vivo num quadro à direita (RTSP por TCP, buffer curto, sem som); OK abre em tela cheia com ↑↓ para trocar. O player só existe com a aba aberta.
+
+## Etapa 5b — TV ao vivo (canais públicos, opcional)
+
+Nesta versão a aba "TV ao vivo" foi trocada pela aba Câmeras. O script (`tools/gerar_canais.py`), a lista (`Canais.java`) e o player (`PlayerActivity`) continuam no projeto, mas a aba precisa ser religada no `MainActivity` para quem quiser voltar com ela. Como era:
 
 1. `python tools/gerar_canais.py` (testa cada canal até o vídeo; tira canais pagos e retransmissões de emissoras).
 2. Recompile o launcher. O app atualiza os endereços 1×/dia pelo `tvg-id`.
@@ -92,6 +130,9 @@ Só depois de testar o launcher: `TV_HOST=<ip> bash debloat/aplicar.sh debloat/t
 3. Prefira **cabo de rede** na TV. Se a TV tem cabo mas continua no Wi-Fi, confira `ifconfig eth0`: sem `RUNNING` e 0 pacotes = problema físico (cabo, conector, porta do roteador).
 
 ## Problemas conhecidos
+
+- Os botões YouTube/Netflix/Prime/TV param quando a tela do Google TV é desativada (etapa 3c).
+- O IP da TV muda depois de religar (etapa 0): faça reserva de DHCP.
 
 - Screenshot de vídeo sai preto (etapa 5).
 - O Home da TCL ignora o launcher padrão enquanto o Google TV estiver ativo (etapa 3b).
