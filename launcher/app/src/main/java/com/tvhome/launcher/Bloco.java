@@ -61,7 +61,26 @@ final class Bloco extends View {
 
     Bloco comBanner(Bitmap b) { imagem = b; return this; }
 
-    Bloco comLogo(Bitmap b, String texto) { imagem = b; logo = true; rotulo = texto; invalidate(); return this; }
+    Bloco comLogo(Bitmap b, String texto) { imagem = semMargem(b); logo = true; rotulo = texto; invalidate(); return this; }
+
+    /** Corta a margem transparente em volta do logo, para ele ocupar o bloco de verdade. */
+    private static Bitmap semMargem(Bitmap b) {
+        if (b == null || !b.hasAlpha()) return b;
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if ((px[y * w + x] >>> 24) > 16) {
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    if (y < y0) y0 = y;
+                    if (y > y1) y1 = y;
+                }
+        if (x1 < x0 || (x0 == 0 && y0 == 0 && x1 == w - 1 && y1 == h - 1)) return b;
+        return Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    }
 
     Bloco comDesenho(Drawable d, String texto) { desenho = d; rotulo = texto; invalidate(); return this; }
 
@@ -83,7 +102,7 @@ final class Bloco extends View {
         if (logo) {
             c.drawRoundRect(r, raio, raio, pVidro);
             if (imagem != null) {
-                float bw = w * 0.72f, bh = h * 0.62f;
+                float bw = w * 0.86f, bh = h * 0.86f;
                 float esc = Math.min(bw / imagem.getWidth(), bh / imagem.getHeight());
                 float iw = imagem.getWidth() * esc, ih = imagem.getHeight() * esc;
                 c.drawBitmap(imagem, null, new RectF((w - iw) / 2f, (h - ih) / 2f, (w + iw) / 2f, (h + ih) / 2f), pImg);
