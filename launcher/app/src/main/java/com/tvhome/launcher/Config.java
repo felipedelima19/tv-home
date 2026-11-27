@@ -10,6 +10,7 @@ final class Config {
 
     /** Apps fixos da barra do Início: {pacote, nome}. Só aparecem os que estiverem instalados. */
     static final String[][] APPS = {
+            {"ar.tvplayer.tv", "TiviMate"},
             {"com.apple.atve.androidtv.appletv", "Apple TV"},
             {"com.google.android.youtube.tv", "YouTube"},
             {"com.netflix.ninja", "Netflix"},
