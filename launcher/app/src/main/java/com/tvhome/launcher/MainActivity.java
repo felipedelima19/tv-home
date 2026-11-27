@@ -489,6 +489,8 @@ public class MainActivity extends Activity {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
         boolean ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
                 || k == KeyEvent.KEYCODE_NUMPAD_ENTER || k == KeyEvent.KEYCODE_BUTTON_A;
+        // OK segurado repete o aperto: o bloco Apps abria a grade e a repetição abria o 1º app (Apple TV).
+        if (ok && e.getRepeatCount() > 0) return true;
         boolean voltar = k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE;
         int dx = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
         int dy = k == KeyEvent.KEYCODE_DPAD_UP ? -1 : k == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
@@ -658,7 +660,9 @@ public class MainActivity extends Activity {
             if (todosBlocos.size() % COLUNAS == 0) {
                 linha = new LinearLayout(this);
                 linha.setClipChildren(false);
-                LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+                // Altura fixa: com -2, as linhas abaixo da tela eram medidas com o espaço que sobrava,
+                // ficavam mais baixas e a seguinte subia por cima delas.
+                LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, Ui.px(169));
                 ll.bottomMargin = Ui.px(44);
                 todosGrade.addView(linha, ll);
             }
@@ -667,6 +671,9 @@ public class MainActivity extends Activity {
             linha.addView(bl, lp);
             todosBlocos.add(bl);
         }
+        // A grade passa da altura da tela; com a altura toda, as linhas de baixo também são desenhadas ao rolar.
+        todosGrade.getLayoutParams().height = todosGrade.getChildCount() * Ui.px(169 + 44);
+        todosGrade.requestLayout();
         focoTodos = 0;
         todos.setVisibility(View.VISIBLE);
         zona = Zona.TODOS;
