@@ -20,6 +20,9 @@ final class Config {
             {"com.amazon.amazonvideo.livingroom", "Prime Video"},
     };
 
+    /** Os canais de segredos.properties (canal.N) entram na barra logo depois deste app (ou depois da TV, se ele não estiver instalado). */
+    static final String CANAIS_DEPOIS_DE = "ar.tvplayer.tv";
+
     /** Primeiro bloco da barra: abre sempre esta entrada de TV (na TCL, HDMI 4 = HW18, onde está o aparelho da Claro). */
     static final String TV_ABERTA_NOME = "Claro TV";
     static final String TV_ABERTA_ENTRADA = "com.tcl.tvinput/.TvPassThroughService/HW18";

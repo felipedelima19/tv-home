@@ -9,6 +9,10 @@ def textoJava = { String s -> "\"" + s.trim().replace("\\", "\\\\").replace("\""
 def cameras = segredos.stringPropertyNames().findAll { it.startsWith("camera.") }
         .sort { (it - "camera.").isInteger() ? (it - "camera.").toInteger() : 999 }
         .collect { segredos.getProperty(it).trim() }.join("\n")
+// canal.1=Nome|http://link-do-canal|http://link-do-logo  (banner próprio no Início; o logo é opcional)
+def canais = segredos.stringPropertyNames().findAll { it.startsWith("canal.") }
+        .sort { (it - "canal.").isInteger() ? (it - "canal.").toInteger() : 999 }
+        .collect { segredos.getProperty(it).trim() }.join("\n")
 
 android {
     namespace "com.tvhome.launcher"
@@ -21,6 +25,7 @@ android {
         versionName "1.0"
         buildConfigField "String", "AGENDA_URL", textoJava(segredos.getProperty("agenda.url", ""))
         buildConfigField "String", "CAMERAS", textoJava(cameras)
+        buildConfigField "String", "CANAIS", textoJava(canais)
         buildConfigField "String", "FOTOS_URL", textoJava(segredos.getProperty("fotos.url", ""))
     }
     compileOptions {

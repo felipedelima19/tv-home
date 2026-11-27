@@ -62,11 +62,20 @@ final class Logos {
         if (!f.isFile()) {
             HttpURLConnection con = null;
             try {
-                con = (HttpURLConnection) new URL(url).openConnection();
-                con.setRequestProperty("User-Agent", "Mozilla/5.0");
-                con.setInstanceFollowRedirects(true);
-                con.setConnectTimeout(8000);
-                con.setReadTimeout(10000);
+                // O Android não segue sozinho redirecionamento de http para https (comum em servidores de logo).
+                URL u = new URL(url);
+                for (int saltos = 0; ; saltos++) {
+                    con = (HttpURLConnection) u.openConnection();
+                    con.setRequestProperty("User-Agent", "Mozilla/5.0");
+                    con.setInstanceFollowRedirects(true);
+                    con.setConnectTimeout(8000);
+                    con.setReadTimeout(10000);
+                    int rc = con.getResponseCode();
+                    String para = con.getHeaderField("Location");
+                    if (rc / 100 != 3 || para == null || saltos == 4) break;
+                    con.disconnect();
+                    u = new URL(u, para);
+                }
                 if (con.getResponseCode() != 200) return null;
                 try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(f)) {
                     byte[] buf = new byte[16384];

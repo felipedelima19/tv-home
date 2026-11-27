@@ -20,5 +20,21 @@ final class Cameras {
         return l;
     }
 
+    /** Canais com banner próprio no Início (canal.N=Nome|http://...|logo). Também abrem no mesmo player. */
+    static List<Canais.Canal> canais() {
+        List<Canais.Canal> l = new ArrayList<>();
+        for (String linha : BuildConfig.CANAIS.split("\n")) {
+            String[] p = linha.split("\\|");
+            if (p.length < 2) continue;
+            Canais.Canal c = new Canais.Canal();
+            c.nome = p[0].trim();
+            c.url = p[1].trim();
+            c.logo = p.length > 2 ? p[2].trim() : "";
+            c.categoria = "TV";
+            if (!c.nome.isEmpty() && !c.url.isEmpty()) l.add(c);
+        }
+        return l;
+    }
+
     private Cameras() {}
 }

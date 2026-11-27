@@ -45,6 +45,9 @@ public class MainActivity extends Activity {
     /** Marcador do bloco que abre a TV na entrada de Config.TV_ABERTA_ENTRADA. */
     private static final String TV_ABERTA = "#tvaberta";
     private final List<Canais.Canal> cameras = Cameras.todas();
+    /** Canais com banner próprio (segredos.properties); o bloco de cada um leva este prefixo + a posição. */
+    private final List<Canais.Canal> canais = Cameras.canais();
+    private static final String CANAL = "#canal:";
     private Bloco blocoMemoria;
     private static final String[] ABAS = {"Início", "Câmeras", "Jogos"};
     /** Posição de cada aba em ABAS (a ordem na tela). */
@@ -254,6 +257,8 @@ public class MainActivity extends Activity {
         if (banTv != null) tv.comBanner(banTv);
         else tv.comDesenho(Desenhos.tv(), Config.TV_ABERTA_NOME);
         adicionarBloco(tv);
+        boolean comCanais = intencao(Config.CANAIS_DEPOIS_DE) == null;
+        if (comCanais) adicionarCanais();
         for (String[] a : APPS) {
             if (intencao(a[0]) == null) continue;
             Bloco bl = new Bloco(this, a[0], a[1]);
@@ -261,7 +266,9 @@ public class MainActivity extends Activity {
             if (ban != null) bl.comBanner(ban);
             else bl.comDesenho(icone(pm, a[0]), a[1]);
             adicionarBloco(bl);
+            if (!comCanais && a[0].equals(Config.CANAIS_DEPOIS_DE)) { adicionarCanais(); comCanais = true; }
         }
+        if (!comCanais) adicionarCanais();
         Bloco tudo = new Bloco(this, null, "Apps").comDesenho(Desenhos.grade(), "Apps");
         adicionarBloco(tudo);
         blocoMemoria = new Bloco(this, MEMORIA, "Liberar memória").comDesenho(Desenhos.memoria(), "Liberar memória");
@@ -271,6 +278,18 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams lp = Ui.em(-2, -2, 120, 1080 - 100 - 127);
         raiz.addView(linhaApps, lp);
         raiz.setClipChildren(false);
+    }
+
+    /** Um bloco por canal: o logo da lista sobre vidro (enquanto baixa, ou sem logo, o nome do canal). */
+    private void adicionarCanais() {
+        if (canais.isEmpty()) return;
+        Logos logos = new Logos(this);
+        for (int i = 0; i < canais.size(); i++) {
+            Canais.Canal c = canais.get(i);
+            Bloco bl = new Bloco(this, CANAL + i, c.nome).comLogo(null, c.nome);
+            logos.carregar(c.logo, b -> bl.comLogo(b, c.nome));
+            adicionarBloco(bl);
+        }
     }
 
     /** A barra não cabe na tela com muitos apps: desliza para manter o bloco em foco visível. */
@@ -570,6 +589,12 @@ public class MainActivity extends Activity {
                         TvContract.buildChannelUriForPassthroughInput(Config.TV_ABERTA_ENTRADA))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Exception ignored) {}
+            return;
+        }
+        if (b.pacote.startsWith(CANAL)) {
+            PlayerActivity.lista = canais;
+            PlayerActivity.atual = Integer.parseInt(b.pacote.substring(CANAL.length()));
+            startActivity(new Intent(this, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
         if (CONFIG.equals(b.pacote)) {
