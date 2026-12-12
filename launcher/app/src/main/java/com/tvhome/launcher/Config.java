@@ -23,9 +23,9 @@ final class Config {
     /** Os canais de segredos.properties (canal.N) entram na barra logo depois deste app (ou depois da TV, se ele não estiver instalado). */
     static final String CANAIS_DEPOIS_DE = "ar.tvplayer.tv";
 
-    /** Primeiro bloco da barra: abre sempre esta entrada de TV (na TCL, HDMI 4 = HW18, onde está o aparelho da Claro). */
+    /** Primeiro bloco da barra: abre sempre esta entrada de TV (na TCL, HDMI 2 = HW16, onde está o aparelho da Claro). */
     static final String TV_ABERTA_NOME = "Claro TV";
-    static final String TV_ABERTA_ENTRADA = "com.tcl.tvinput/.TvPassThroughService/HW18";
+    static final String TV_ABERTA_ENTRADA = "com.tcl.tvinput/.TvPassThroughService/HW16";
     /** O bloco usa o banner oficial deste app (se estiver instalado); senão, um ícone de TV. */
     static final String TV_ABERTA_BANNER = "br.com.claro.now.smarttvclient";
 

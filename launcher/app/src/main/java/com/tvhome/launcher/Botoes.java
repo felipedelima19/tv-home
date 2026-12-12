@@ -10,7 +10,7 @@ import android.view.accessibility.AccessibilityEvent;
 
 /**
  * Faz os botões de apps do controle (YouTube, Netflix, Prime Video) abrirem os apps de qualquer tela,
- * e o botão TV abrir a entrada da Claro TV (HDMI 4).
+ * e o botão TV abrir a entrada da Claro TV (HDMI 2).
  * Só olha as teclas de Config.BOTOES e Config.BOTAO_TV; todas as outras seguem normalmente (return false).
  */
 public class Botoes extends AccessibilityService {
@@ -33,7 +33,7 @@ public class Botoes extends AccessibilityService {
         return true; // engole o apertar e o soltar, para o sistema não tentar mandar para o Google TV
     }
 
-    /** Mesma entrada do bloco Claro TV da home (HDMI 4). */
+    /** Mesma entrada do bloco Claro TV da home (HDMI 2). */
     private void abrirTv() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW,
