@@ -2,6 +2,7 @@ package com.tvhome.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.ContentObserver;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -132,6 +133,33 @@ public class MainActivity extends Activity {
         mostrarClima();
         selecionarAba(ABA_INICIO);
         desenharFoco();
+        religarBotoes();
+        getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, vigiaBotoes);
+    }
+
+    // ---------------- botões do controle ----------------
+
+    /** O app de TV da TCL (com.tcl.tv) às vezes esvazia a lista de serviços de acessibilidade: assim que isso acontece, religa. */
+    private final ContentObserver vigiaBotoes = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean mudou) { religarBotoes(); }
+    };
+
+    /** Liga o serviço Botoes se estiver desligado. Precisa de WRITE_SECURE_SETTINGS, dada uma vez pelo ADB (ver o guia). */
+    private void religarBotoes() {
+        String meu = getPackageName() + "/" + Botoes.class.getName();
+        try {
+            String lista = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (lista == null) lista = "";
+            if (!lista.contains(meu))
+                Settings.Secure.putString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                        lista.isEmpty() ? meu : lista + ":" + meu);
+            if (Settings.Secure.getInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1)
+                Settings.Secure.putInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+        } catch (SecurityException semPermissao) {
+            // sem a permissão, o serviço só volta pelo ADB ou por Configurações → Acessibilidade
+        }
     }
 
     // ---------------- montagem ----------------
@@ -1195,10 +1223,17 @@ public class MainActivity extends Activity {
         h.post(cicloAgenda);
         h.post(cicloAlbum);
         agendarTroca();
+        religarBotoes();
         fundo.retomar();
         atualizarJogos();
         if (aba == ABA_JOGOS) mostrarJogo();
         if (aba == ABA_CAMERAS) camerasTela.ativar(); // volta da tela cheia: retoma a prévia
+    }
+
+    @Override
+    protected void onDestroy() {
+        getContentResolver().unregisterContentObserver(vigiaBotoes);
+        super.onDestroy();
     }
 
     @Override

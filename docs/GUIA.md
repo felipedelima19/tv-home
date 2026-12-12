@@ -80,7 +80,15 @@ adb shell settings put secure enabled_accessibility_services com.tvhome.launcher
 adb shell settings put secure accessibility_enabled 1
 ```
 
-(ou em Configurações → Acessibilidade). Códigos na TCL C6K: YouTube 190, Netflix 4062, Prime Video 4099, TV 4001. Para descobrir os de outro controle: `adb logcat | grep -E "TIDD: keyCode|TclShortCutKeyManager"` e aperte o botão. Teclas enviadas pelo `adb shell input` **não** passam pela acessibilidade: teste com o controle de verdade.
+(ou em Configurações → Acessibilidade).
+
+**O app de TV da TCL (`com.tcl.tv`) às vezes esvazia essa lista** e os botões param de novo, sem aviso. Para a home religar o serviço sozinha, dê a ela, uma vez, a permissão de mudar essa configuração (desfaz com `pm revoke`):
+
+```
+adb shell pm grant com.tvhome.launcher android.permission.WRITE_SECURE_SETTINGS
+```
+
+Códigos na TCL C6K: YouTube 190, Netflix 4062, Prime Video 4099, TV 4001. Para descobrir os de outro controle: `adb logcat | grep -E "TIDD: keyCode|TclShortCutKeyManager"` e aperte o botão. Teclas enviadas pelo `adb shell input` **não** passam pela acessibilidade: teste com o controle de verdade.
 
 ## Etapa 4 — Jogos
 
