@@ -88,6 +88,8 @@ adb shell settings put secure accessibility_enabled 1
 adb shell pm grant com.tvhome.launcher android.permission.WRITE_SECURE_SETTINGS
 ```
 
+**PiP da câmera:** o botão de `Config.BOTAO_PIP` (na TCL C6K, o **TCL Channels**, tecla 4020) abre e fecha uma janelinha no canto com a câmera de `Config.PIP_CAMERA`, por cima de qualquer app ou entrada HDMI. A TCL não tem o PiP do Android; a janela é do próprio serviço `Botoes`, sem outra permissão. Usa a imagem menor da Tapo (`stream2`), sem som. Na Tapo, o RTSP só funciona com **Tapo Lab → Compatibilidade com terceiros** ligado e uma **Conta da câmera** criada.
+
 Códigos na TCL C6K: YouTube 190, Netflix 4062, Prime Video 4099, TV 4001. Para descobrir os de outro controle: `adb logcat | grep -E "TIDD: keyCode|TclShortCutKeyManager"` e aperte o botão. Teclas enviadas pelo `adb shell input` **não** passam pela acessibilidade: teste com o controle de verdade.
 
 ## Etapa 4 — Jogos

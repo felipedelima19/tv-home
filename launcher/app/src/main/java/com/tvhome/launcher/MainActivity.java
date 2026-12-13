@@ -1,6 +1,7 @@
 package com.tvhome.launcher;
 
 import android.app.Activity;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Intent;
 import android.database.ContentObserver;
 import android.content.pm.ApplicationInfo;
@@ -22,6 +23,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -161,6 +163,23 @@ public class MainActivity extends Activity {
             // sem a permissão, o serviço só volta pelo ADB ou por Configurações → Acessibilidade
         }
     }
+
+    /**
+     * Depois de atualizar a home, o Android às vezes deixa o Botoes na lista mas sem rodar. Tirá-lo da lista
+     * faz o vigiaBotoes colocá-lo de volta, e aí o sistema o liga de novo.
+     */
+    private final Runnable conferirBotoes = () -> {
+        AccessibilityManager am = getSystemService(AccessibilityManager.class);
+        for (AccessibilityServiceInfo i : am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK))
+            if (Botoes.class.getName().equals(i.getResolveInfo().serviceInfo.name)) return;
+        try {
+            String lista = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            String meu = getPackageName() + "/" + Botoes.class.getName();
+            if (lista == null || !lista.contains(meu)) return;
+            Settings.Secure.putString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                    lista.replace(":" + meu, "").replace(meu + ":", "").replace(meu, ""));
+        } catch (SecurityException ignorada) {}
+    };
 
     // ---------------- montagem ----------------
 
@@ -1224,6 +1243,7 @@ public class MainActivity extends Activity {
         h.post(cicloAlbum);
         agendarTroca();
         religarBotoes();
+        h.postDelayed(conferirBotoes, 5000);
         fundo.retomar();
         atualizarJogos();
         if (aba == ABA_JOGOS) mostrarJogo();

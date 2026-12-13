@@ -11,9 +11,11 @@ import android.view.accessibility.AccessibilityEvent;
 /**
  * Faz os botões de apps do controle (YouTube, Netflix, Prime Video) abrirem os apps de qualquer tela,
  * e o botão TV abrir a entrada da Claro TV (HDMI 2).
- * Só olha as teclas de Config.BOTOES e Config.BOTAO_TV; todas as outras seguem normalmente (return false).
+ * Também liga e desliga o PiP da câmera (Config.BOTAO_PIP).
+ * Só olha as teclas de Config.BOTOES, Config.BOTAO_TV e Config.BOTAO_PIP; todas as outras seguem normalmente (return false).
  */
 public class Botoes extends AccessibilityService {
+    private Pip pip;
 
     private static String pacote(int tecla) {
         for (String[] b : Config.BOTOES) if (Integer.parseInt(b[0]) == tecla) return b[1];
@@ -23,6 +25,13 @@ public class Botoes extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
         boolean primeiro = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
+        if (Config.BOTAO_PIP != 0 && e.getKeyCode() == Config.BOTAO_PIP) {
+            if (primeiro) {
+                if (pip == null) pip = new Pip(this);
+                pip.alternar();
+            }
+            return true;
+        }
         if (e.getKeyCode() == Config.BOTAO_TV) {
             if (primeiro) abrirTv();
             return true; // a TCL tentaria abrir o guia da TV de antena
@@ -63,4 +72,10 @@ public class Botoes extends AccessibilityService {
 
     @Override
     public void onInterrupt() {}
+
+    @Override
+    public void onDestroy() {
+        if (pip != null) pip.fechar();
+        super.onDestroy();
+    }
 }

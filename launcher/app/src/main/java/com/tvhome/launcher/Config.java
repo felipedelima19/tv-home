@@ -39,6 +39,11 @@ final class Config {
             {"4099", "com.amazon.amazonvideo.livingroom"},  // Prime Video: tecla própria da TCL
     };
 
+    /** PiP: câmera (nome em segredos.properties) que abre numa janelinha no canto, por cima de qualquer tela. */
+    static final String PIP_CAMERA = "Gabriela";
+    /** Tecla do controle que liga e desliga o PiP (código visto no log da TV). 0 = sem tecla. */
+    static final int BOTAO_PIP = 4020; // TCL Channels: abria o com.tcl.waterfall.overseas, desativado na limpeza
+
     /** Botão "TV" do controle TCL (tecla 4001): abre a entrada TV_ABERTA_ENTRADA, como o bloco Claro TV. */
     static final int BOTAO_TV = 4001;
 
