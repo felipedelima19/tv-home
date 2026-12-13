@@ -47,6 +47,8 @@ Desfazer: `TV_HOST=<ip> bash debloat/desfazer.sh`.
 
 Para descobrir a entrada HDMI do primeiro bloco: `adb shell dumpsys tv_input` (na TCL C6K: `com.tcl.tvinput/.TvPassThroughService/HW15..HW18` = HDMI 1..4). Teste com `adb shell am start -a android.intent.action.VIEW -d "content://android.media.tv/passthrough/<id com / trocado por %2F>"`.
 
+**Ligar a TV pelo controle do aparelho de TV (Claro):** a TV só acorda se os dois lados aceitarem HDMI-CEC. Na TV: `adb shell cmd hdmi_control cec_setting set tv_wake_on_one_touch_play 1` e `adb shell settings put global hdmi_control_auto_wakeup_enabled 1` (a TCL usa a segunda). No aparelho da Claro o **HDMI-CEC vem desligado de fábrica**: ligue no menu dele. Para conferir o que cada aparelho manda: `adb shell dumpsys hdmi_control` (histórico "CEC message history"; o aparelho tem que mandar `<Image View On>`/`<Active Source>`).
+
 Como funciona: Java puro, tudo desenhado numa grade 1920×1080 e escalado. Navegação feita à mão em `dispatchKeyEvent` (mais previsível na TV do que o foco do Android). Os ícones dos apps são o **banner oficial** de cada app (`PackageManager.getApplicationBanner`). Papel de parede com fade e movimento lento; troca a cada 1/5/15/60 min (Ajustes ⚙). Clima pelo Open-Meteo, guardado para funcionar sem internet. Bloco **Liberar memória**: `killBackgroundProcesses` em tudo menos o RetroArch.
 
 ### Tela inicial: o que fica onde
