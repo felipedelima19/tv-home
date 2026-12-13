@@ -42,7 +42,9 @@ final class Config {
     /** PiP: câmera (nome em segredos.properties) que abre numa janelinha no canto, por cima de qualquer tela. */
     static final String PIP_CAMERA = "Gabriela";
     /** Tecla do controle que liga e desliga o PiP (código visto no log da TV). 0 = sem tecla. */
-    static final int BOTAO_PIP = 4020; // TCL Channels: abria o com.tcl.waterfall.overseas, desativado na limpeza
+    static final int BOTAO_PIP = 4020;
+    /** Segurar o BOTAO_PIP por este tempo abre a câmera em tela cheia, com som. */
+    static final long SEGURAR_MS = 700; // TCL Channels: abria o com.tcl.waterfall.overseas, desativado na limpeza
 
     /**
      * Alerta de choro: ouve o som da câmera do PiP e abre o PiP em vermelho quando reconhece choro.

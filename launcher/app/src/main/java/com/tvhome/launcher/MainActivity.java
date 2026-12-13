@@ -44,14 +44,12 @@ public class MainActivity extends Activity {
     /** Marcador do bloco que abre as configurações da TV. */
     private static final String CONFIG = "#config";
     /** Marcador do bloco que libera memória. */
-    private static final String MEMORIA = "#memoria";
     /** Marcador do bloco que abre a TV na entrada de Config.TV_ABERTA_ENTRADA. */
     private static final String TV_ABERTA = "#tvaberta";
     private final List<Canais.Canal> cameras = Cameras.todas();
     /** Canais com banner próprio (segredos.properties); o bloco de cada um leva este prefixo + a posição. */
     private final List<Canais.Canal> canais = Cameras.canais();
     private static final String CANAL = "#canal:";
-    private Bloco blocoMemoria;
     private static final String[] ABAS = {"Início", "Câmeras", "Jogos"};
     /** Posição de cada aba em ABAS (a ordem na tela). */
     private static final int ABA_INICIO = 0, ABA_CAMERAS = 1, ABA_JOGOS = 2;
@@ -332,8 +330,6 @@ public class MainActivity extends Activity {
         if (!comCanais) adicionarCanais();
         Bloco tudo = new Bloco(this, null, "Apps").comDesenho(Desenhos.grade(), "Apps");
         adicionarBloco(tudo);
-        blocoMemoria = new Bloco(this, MEMORIA, "Liberar memória").comDesenho(Desenhos.memoria(), "Liberar memória");
-        adicionarBloco(blocoMemoria);
         Bloco cfg = new Bloco(this, CONFIG, "Configurações").comDesenho(Desenhos.engrenagem(), "Configurações");
         adicionarBloco(cfg);
         FrameLayout.LayoutParams lp = Ui.em(-2, -2, 120, 1080 - 100 - 127);
@@ -633,17 +629,6 @@ public class MainActivity extends Activity {
 
     private void abrir(Bloco b) {
         if (b.pacote == null) { abrirTodos(); return; }
-        if (MEMORIA.equals(b.pacote)) {
-            blocoMemoria.comDesenho(Desenhos.memoria(), "Liberando…");
-            new Thread(() -> {
-                long[] r = Memoria.liberar(this);
-                h.post(() -> {
-                    blocoMemoria.comDesenho(Desenhos.memoria(), r[1] + " MB livres");
-                    h.postDelayed(() -> blocoMemoria.comDesenho(Desenhos.memoria(), "Liberar memória"), 5000);
-                });
-            }).start();
-            return;
-        }
         if (TV_ABERTA.equals(b.pacote)) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW,

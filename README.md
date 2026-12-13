@@ -7,7 +7,7 @@ Transforma uma TV com **Google TV / Android TV** (testado em TCL de 2 GB) em alg
 - **Agenda da família**: os próximos eventos de uma agenda iCloud/Google (link iCal), atualizados sozinhos.
 - **Câmeras**: lista de câmeras RTSP com a imagem ao vivo num quadro ao lado; OK abre em tela cheia.
 - **Botões do controle**: YouTube, Netflix, Prime Video e TV voltam a funcionar depois de tirar a tela do Google TV.
-- **Babá eletrônica**: um botão do controle abre a câmera do quarto numa janelinha por cima de qualquer coisa (PiP), e a TV abre essa janelinha sozinha quando reconhece choro no som da câmera (modelo de som rodando na própria TV).
+- **Babá eletrônica**: um botão do controle abre a câmera do quarto numa janelinha por cima de qualquer coisa (PiP; segurado, em tela cheia com som), e a TV abre essa janelinha sozinha quando reconhece choro no som da câmera (modelo de som rodando na própria TV).
 - **Sem propaganda**: desativa a tela do Google TV e os serviços de propaganda/telemetria da fabricante (nada é apagado, tudo volta com um comando).
 - **Jogos**: prateleiras com capas (Super Nintendo, Fliperama, PlayStation 1). OK na capa abre o jogo direto no RetroArch, com save automático.
 - **PC na TV**: guia para jogar jogos do PC na TV com Sunshine + Moonlight.
