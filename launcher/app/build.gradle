@@ -23,6 +23,7 @@ android {
         targetSdk 35
         versionCode 1
         versionName "1.0"
+        ndk { abiFilters "armeabi-v7a", "arm64-v8a" } // TVs são ARM; tira as bibliotecas de PC do TensorFlow Lite
         buildConfigField "String", "AGENDA_URL", textoJava(segredos.getProperty("agenda.url", ""))
         buildConfigField "String", "CAMERAS", textoJava(cameras)
         buildConfigField "String", "CANAIS", textoJava(canais)
@@ -32,7 +33,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-    aaptOptions { noCompress "jpg" }
+    aaptOptions { noCompress "jpg", "tflite" } // o modelo do alerta de choro é lido direto do APK
     buildFeatures { buildConfig true }
 }
 
@@ -41,4 +42,6 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer:$media3"
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
     implementation "androidx.media3:media3-exoplayer-rtsp:$media3"
+    // alerta de choro: roda o modelo YAMNet (assets/yamnet.tflite) na própria TV
+    implementation "org.tensorflow:tensorflow-lite:2.16.1"
 }

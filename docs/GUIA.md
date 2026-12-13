@@ -90,6 +90,10 @@ adb shell pm grant com.tvhome.launcher android.permission.WRITE_SECURE_SETTINGS
 
 **PiP da câmera:** o botão de `Config.BOTAO_PIP` (na TCL C6K, o **TCL Channels**, tecla 4020) abre e fecha uma janelinha no canto com a câmera de `Config.PIP_CAMERA`, por cima de qualquer app ou entrada HDMI. A TCL não tem o PiP do Android; a janela é do próprio serviço `Botoes`, sem outra permissão. Usa a imagem menor da Tapo (`stream2`), sem som. Na Tapo, o RTSP só funciona com **Tapo Lab → Compatibilidade com terceiros** ligado e uma **Conta da câmera** criada.
 
+**Alerta de choro (babá eletrônica):** o serviço `Botoes` ouve o som da câmera de `Config.PIP_CAMERA` (só o áudio G.711; a Tapo exige pedir o vídeo junto, que é descartado) e passa no modelo **YAMNet** (`assets/yamnet.tflite`, Google, Apache 2.0) duas vezes por segundo. Quando reconhece choro por alguns segundos, abre o PiP com borda vermelha e "<nome> chorando"; fecha com o mesmo botão do PiP. Tudo fica na TV, nada sai de casa. Só funciona com a TV ligada e não substitui o app da Tapo. Ajustes em `Config.CHORO_*`; para calibrar: `adb logcat -s TvHomeChoro` mostra o volume e a nota de cada análise. Com o quarto em silêncio gasta 1–3% de CPU (o modelo só roda acima de `CHORO_SILENCIO_DB`).
+
+**Depois de instalar uma versão nova da home, abra a home uma vez** (ou `adb shell am start -n com.tvhome.launcher/.MainActivity`): o gerenciador de inicialização da TCL (`TclAppBoot`) proíbe ligar o serviço `Botoes` com o processo da home parado, e aí o app de TV da TCL desliga a acessibilidade. Com a home aberta ela religa sozinha.
+
 Códigos na TCL C6K: YouTube 190, Netflix 4062, Prime Video 4099, TV 4001. Para descobrir os de outro controle: `adb logcat | grep -E "TIDD: keyCode|TclShortCutKeyManager"` e aperte o botão. Teclas enviadas pelo `adb shell input` **não** passam pela acessibilidade: teste com o controle de verdade.
 
 ## Etapa 4 — Jogos

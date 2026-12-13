@@ -11,11 +11,24 @@ import android.view.accessibility.AccessibilityEvent;
 /**
  * Faz os botões de apps do controle (YouTube, Netflix, Prime Video) abrirem os apps de qualquer tela,
  * e o botão TV abrir a entrada da Claro TV (HDMI 2).
- * Também liga e desliga o PiP da câmera (Config.BOTAO_PIP).
+ * Também liga e desliga o PiP da câmera (Config.BOTAO_PIP) e roda o alerta de choro (Choro), que abre o PiP.
  * Só olha as teclas de Config.BOTOES, Config.BOTAO_TV e Config.BOTAO_PIP; todas as outras seguem normalmente (return false).
  */
 public class Botoes extends AccessibilityService {
     private Pip pip;
+    private Choro choro;
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        if (Config.CHORO_ATIVO && choro == null) {
+            choro = new Choro(this, () -> {
+                if (pip == null) pip = new Pip(this);
+                pip.alertar();
+            });
+            choro.iniciar();
+        }
+    }
 
     private static String pacote(int tecla) {
         for (String[] b : Config.BOTOES) if (Integer.parseInt(b[0]) == tecla) return b[1];
@@ -76,6 +89,7 @@ public class Botoes extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (pip != null) pip.fechar();
+        if (choro != null) choro.parar();
         super.onDestroy();
     }
 }

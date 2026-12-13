@@ -164,6 +164,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Ao voltar para o Início: se a memória está baixa, fecha os apps parados (no máximo a cada 10 min). */
+    private static long memoriaEm = 0;
+
+    private void liberarSePreciso() {
+        if (System.currentTimeMillis() - memoriaEm < 10 * 60_000L) return;
+        new Thread(() -> {
+            long livre = Memoria.livreMb(this);
+            if (livre >= Config.MEMORIA_MINIMA_MB) return;
+            memoriaEm = System.currentTimeMillis();
+            long[] r = Memoria.liberar(this, true);
+            android.util.Log.i("TvHome", "memória baixa: " + r[0] + " → " + r[1] + " MB livres");
+        }).start();
+    }
+
     /**
      * Depois de atualizar a home, o Android às vezes deixa o Botoes na lista mas sem rodar. Tirá-lo da lista
      * faz o vigiaBotoes colocá-lo de volta, e aí o sistema o liga de novo.
@@ -1244,6 +1258,7 @@ public class MainActivity extends Activity {
         agendarTroca();
         religarBotoes();
         h.postDelayed(conferirBotoes, 5000);
+        liberarSePreciso();
         fundo.retomar();
         atualizarJogos();
         if (aba == ABA_JOGOS) mostrarJogo();

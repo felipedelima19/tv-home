@@ -23,7 +23,13 @@ final class Memoria {
     }
 
     /** Roda fora da thread principal. Devolve {livre antes, livre depois} em MB. */
-    static long[] liberar(Context c) {
+    static long[] liberar(Context c) { return liberar(c, false); }
+
+    /**
+     * automatico: a home faz sozinha quando a memória está baixa (Config.MEMORIA_MINIMA_MB). Nesse modo só fecha
+     * apps comuns: nada da TCL, da MediaTek nem do próprio Android.
+     */
+    static long[] liberar(Context c, boolean automatico) {
         long antes = livreMb(c);
         ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
         PackageManager pm = c.getPackageManager();
@@ -31,6 +37,8 @@ final class Memoria {
         for (ApplicationInfo ai : apps) {
             String p = ai.packageName;
             if (p.equals(c.getPackageName()) || p.equals(Jogos.retroarch())) continue;
+            if (automatico && (p.startsWith("com.tcl.") || p.startsWith("com.mediatek.") || p.startsWith("com.android.")
+                    || p.equals("android") || p.startsWith("com.google.android.tv") || p.startsWith("com.google.android.katniss"))) continue;
             try {
                 am.killBackgroundProcesses(p);
             } catch (Exception ignored) {}

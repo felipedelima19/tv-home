@@ -44,6 +44,22 @@ final class Config {
     /** Tecla do controle que liga e desliga o PiP (código visto no log da TV). 0 = sem tecla. */
     static final int BOTAO_PIP = 4020; // TCL Channels: abria o com.tcl.waterfall.overseas, desativado na limpeza
 
+    /**
+     * Alerta de choro: ouve o som da câmera do PiP e abre o PiP em vermelho quando reconhece choro.
+     * Avisa quando pelo menos CHORO_JANELAS_MINIMAS das últimas CHORO_JANELAS_VISTAS análises (uma a cada 0,5 s)
+     * dão nota de choro ≥ CHORO_LIMIAR (0 a 1). Abaixo de CHORO_SILENCIO_DB (dBFS) nem analisa.
+     * O log "TvHomeChoro" mostra o volume e a nota de cada análise, para calibrar.
+     */
+    static final boolean CHORO_ATIVO = true;
+    static final float CHORO_LIMIAR = 0.35f;
+    static final int CHORO_JANELAS_VISTAS = 8;
+    static final int CHORO_JANELAS_MINIMAS = 4;
+    static final double CHORO_SILENCIO_DB = -50;
+    static final long CHORO_INTERVALO_MS = 3 * 60_000L; // depois de um aviso, espera antes de avisar de novo
+
+    /** Abaixo disto (MB livres), a home fecha sozinha os apps parados em segundo plano ao voltar para o Início. */
+    static final int MEMORIA_MINIMA_MB = 500;
+
     /** Botão "TV" do controle TCL (tecla 4001): abre a entrada TV_ABERTA_ENTRADA, como o bloco Claro TV. */
     static final int BOTAO_TV = 4001;
 

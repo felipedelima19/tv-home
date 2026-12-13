@@ -35,7 +35,9 @@ final class Pip {
     private final Context ctx;
     private final WindowManager wm;
     private FrameLayout janela;
-    private TextView aviso;
+    private TextView aviso, nome;
+    private GradientDrawable bolinha;
+    private String nomeCamera;
     private ExoPlayer player;
 
     Pip(Context c) {
@@ -77,15 +79,16 @@ final class Pip {
         fundo.setCornerRadius(Ui.px(14));
         fundo.setColor(0x99000000);
         faixa.setBackground(fundo);
-        View bolinha = new View(ctx);
-        GradientDrawable verde = new GradientDrawable();
-        verde.setShape(GradientDrawable.OVAL);
-        verde.setColor(0xFF34C759);
-        bolinha.setBackground(verde);
+        View ponto = new View(ctx);
+        bolinha = new GradientDrawable();
+        bolinha.setShape(GradientDrawable.OVAL);
+        bolinha.setColor(0xFF34C759);
+        ponto.setBackground(bolinha);
         LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(Ui.px(12), Ui.px(12));
         lb.rightMargin = Ui.px(10);
-        faixa.addView(bolinha, lb);
-        TextView nome = Ui.texto(ctx, 22, 600, Ui.BRANCO);
+        faixa.addView(ponto, lb);
+        nome = Ui.texto(ctx, 22, 600, Ui.BRANCO);
+        nomeCamera = cam.nome;
         nome.setText(cam.nome);
         faixa.addView(nome);
         FrameLayout.LayoutParams lf = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
@@ -134,6 +137,18 @@ final class Pip {
                 .createMediaSource(MediaItem.fromUri(Uri.parse(cam.url))));
         player.prepare();
         player.setPlayWhenReady(true);
+    }
+
+    /** Alerta de choro: abre (se estiver fechado) e marca em vermelho, até ser fechado pelo botão. */
+    void alertar() {
+        abrir();
+        if (!aberto()) return;
+        nome.setText(nomeCamera + " chorando");
+        bolinha.setColor(0xFFFF3B30);
+        GradientDrawable borda = new GradientDrawable();
+        borda.setCornerRadius(Ui.px(20));
+        borda.setStroke(Ui.px(6), 0xFFFF3B30);
+        janela.setForeground(borda);
     }
 
     void fechar() {
