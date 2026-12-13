@@ -9,7 +9,13 @@ import android.util.Log;
 
 import org.tensorflow.lite.Interpreter;
 
+import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileWriter;
+import java.io.InputStreamReader;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.Locale;
@@ -19,14 +25,17 @@ import java.util.Locale;
  * chama o aviso (abre o PiP). Tudo fica na TV: o som não sai de casa.
  *
  * Reconhecimento: YAMNet (Google, Apache 2.0, assets/yamnet.tflite), que classifica 521 tipos de som em
- * janelas de 0,975 s a 16 kHz. Usa as classes "Crying, sobbing" (19) e "Baby cry, infant cry" (20).
+ * janelas de 0,975 s a 16 kHz. Usa as classes "Crying, sobbing" (19), "Baby cry, infant cry" (20) e "Whimper" (21).
+ * Cada análise com som fica em files/choro.txt (hora, volume, nota de choro e os 3 sons mais prováveis), para
+ * calibrar: adb shell run-as com.tvhome.launcher cat files/choro.txt
  * Para gastar pouco, só roda o modelo quando há som acima de Config.CHORO_SILENCIO_DB, e para com a tela desligada.
  */
 final class Choro implements OuvidoCamera.Saida {
     interface Aviso { void chorando(); }
 
     private static final int TAXA = 16000, JANELA = 15600, PASSO = 8000; // análise a cada 0,5 s
-    private static final int[] CLASSES = {19, 20};
+    private static final int[] CLASSES = {19, 20, 21};
+    private static final long HISTORICO_MAX = 3_000_000; // bytes; o anterior vira choro.1.txt
     private static final String TAG = "TvHomeChoro";
 
     private final Context ctx;
@@ -46,6 +55,9 @@ final class Choro implements OuvidoCamera.Saida {
     private Object entrada;
     private volatile boolean rodando;
     private volatile OuvidoCamera ouvido;
+    private String[] rotulos = new String[0];
+    private FileWriter arquivo;
+    private final SimpleDateFormat hora = new SimpleDateFormat("dd/MM HH:mm:ss", Locale.ROOT);
 
     Choro(Context c, Aviso aviso) {
         ctx = c.getApplicationContext();
@@ -117,6 +129,11 @@ final class Choro implements OuvidoCamera.Saida {
         entrada = forma.length == 2 ? new float[1][JANELA] : new float[JANELA];
         int[] fs = modelo.getOutputTensor(0).shape();
         saida = new float[fs.length == 2 ? fs[0] : 1][fs[fs.length - 1]];
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(ctx.getAssets().open("yamnet_labels.txt")))) {
+            rotulos = r.lines().toArray(String[]::new);
+        } catch (Exception e) {
+            Log.w(TAG, "sem nomes dos sons: " + e);
+        }
         Log.i(TAG, "modelo pronto: entrada " + java.util.Arrays.toString(forma) + " saída " + java.util.Arrays.toString(fs));
     }
 
@@ -159,6 +176,7 @@ final class Choro implements OuvidoCamera.Saida {
             // a saída tem uma linha por quadro do modelo; fica com a maior nota de choro
             for (float[] linha : saida) for (int k : CLASSES) nota = Math.max(nota, linha[k]);
             Log.i(TAG, String.format(Locale.ROOT, "som %.0f dB, choro %.2f", db, nota)); // para calibrar
+            anotar(String.format(Locale.ROOT, "%s  %4.0f dB  choro %.2f  %s", hora.format(new Date()), db, nota, principais(3)));
         }
         historico[pos] = nota >= Config.CHORO_LIMIAR;
         pos = (pos + 1) % historico.length;
@@ -169,7 +187,40 @@ final class Choro implements OuvidoCamera.Saida {
             ultimoAviso = agora;
             java.util.Arrays.fill(historico, false);
             Log.i(TAG, "CHORO detectado (" + sim + " de " + historico.length + " janelas)");
+            anotar(hora.format(new Date()) + "  >>> ALERTA na TV");
             principal.post(aviso::chorando);
+        }
+    }
+
+    /** Os n sons mais prováveis da última análise, com a nota (maior valor entre os quadros). */
+    private String principais(int n) {
+        int classes = saida[0].length;
+        float[] m = new float[classes];
+        for (float[] linha : saida) for (int k = 0; k < classes; k++) m[k] = Math.max(m[k], linha[k]);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            int melhor = 0;
+            for (int k = 1; k < classes; k++) if (m[k] > m[melhor]) melhor = k;
+            if (sb.length() > 0) sb.append(" | ");
+            sb.append(melhor < rotulos.length ? rotulos[melhor] : String.valueOf(melhor))
+              .append(String.format(Locale.ROOT, " %.2f", m[melhor]));
+            m[melhor] = -1;
+        }
+        return sb.toString();
+    }
+
+    private void anotar(String linha) {
+        try {
+            File f = new File(ctx.getFilesDir(), "choro.txt");
+            if (arquivo == null || f.length() > HISTORICO_MAX) {
+                if (arquivo != null) arquivo.close();
+                if (f.length() > HISTORICO_MAX) f.renameTo(new File(ctx.getFilesDir(), "choro.1.txt"));
+                arquivo = new FileWriter(f, true);
+            }
+            arquivo.write(linha + "\n");
+            arquivo.flush();
+        } catch (Exception e) {
+            Log.w(TAG, "histórico: " + e);
         }
     }
 

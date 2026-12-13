@@ -53,9 +53,9 @@ final class Config {
      * O log "TvHomeChoro" mostra o volume e a nota de cada análise, para calibrar.
      */
     static final boolean CHORO_ATIVO = true;
-    static final float CHORO_LIMIAR = 0.35f;
+    static final float CHORO_LIMIAR = 0.25f;
     static final int CHORO_JANELAS_VISTAS = 8;
-    static final int CHORO_JANELAS_MINIMAS = 4;
+    static final int CHORO_JANELAS_MINIMAS = 3;
     static final double CHORO_SILENCIO_DB = -50;
     static final long CHORO_INTERVALO_MS = 3 * 60_000L; // depois de um aviso, espera antes de avisar de novo
 
