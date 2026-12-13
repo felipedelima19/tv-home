@@ -160,7 +160,7 @@ final class CamerasTela extends FrameLayout {
         desativar(); // muitas câmeras só aceitam poucas conexões ao mesmo tempo
         PlayerActivity.lista = cameras;
         PlayerActivity.atual = foco;
-        getContext().startActivity(new Intent(getContext(), PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getContext().startActivity(new Intent(getContext(), PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
     private void rolar() {

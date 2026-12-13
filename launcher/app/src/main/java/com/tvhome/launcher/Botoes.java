@@ -13,7 +13,8 @@ import android.view.accessibility.AccessibilityEvent;
 /**
  * Faz os botões de apps do controle (YouTube, Netflix, Prime Video) abrirem os apps de qualquer tela,
  * e o botão TV abrir a entrada da Claro TV (HDMI 2).
- * Também liga e desliga o PiP da câmera (Config.BOTAO_PIP; segurado, abre a câmera em tela cheia e com som)
+ * Também liga e desliga o PiP da câmera (Config.BOTAO_PIP; segurado, abre a câmera em tela cheia e com som,
+ * e segurado de novo fecha a tela cheia, voltando para onde a TV estava)
  * e roda o alerta de choro (Choro), que abre o PiP.
  * Só olha as teclas de Config.BOTOES, Config.BOTAO_TV e Config.BOTAO_PIP; todas as outras seguem normalmente (return false).
  */
@@ -22,7 +23,12 @@ public class Botoes extends AccessibilityService {
     private Choro choro;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean segurou;
-    private final Runnable telaCheia = () -> { segurou = true; cameraTelaCheia(); };
+    private final Runnable telaCheia = () -> {
+        segurou = true;
+        // segurar de novo com a tela cheia aberta = Voltar: fecha e a TV volta para onde estava
+        if (PlayerActivity.naTela != null) PlayerActivity.naTela.finish();
+        else cameraTelaCheia();
+    };
 
     @Override
     protected void onServiceConnected() {
@@ -78,7 +84,9 @@ public class Botoes extends AccessibilityService {
         PlayerActivity.lista = cams;
         PlayerActivity.atual = i;
         try {
-            startActivity(new Intent(this, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            // tarefa própria do player (taskAffinity): ao fechar, volta o app/HDMI que estava na frente
+            startActivity(new Intent(this, PlayerActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             Log.i("TvHome", "botão: câmera em tela cheia");
         } catch (Exception ex) {
             Log.w("TvHome", "botão tela cheia: " + ex);

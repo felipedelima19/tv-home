@@ -34,6 +34,8 @@ import java.util.Map;
 public class PlayerActivity extends Activity {
     static List<Canais.Canal> lista;
     static int atual;
+    /** O player que está na tela agora (o serviço Botoes fecha a câmera com o mesmo botão que abriu). */
+    static PlayerActivity naTela;
 
     private ExoPlayer player;
     private SurfaceView tela;
@@ -167,6 +169,18 @@ public class PlayerActivity extends Activity {
             finish();
         }
         return true;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        naTela = this;
+    }
+
+    @Override
+    protected void onPause() {
+        if (naTela == this) naTela = null;
+        super.onPause();
     }
 
     @Override

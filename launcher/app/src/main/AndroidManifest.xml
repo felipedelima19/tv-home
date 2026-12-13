@@ -44,6 +44,8 @@
         <activity
             android:name=".PlayerActivity"
             android:exported="false"
+            android:taskAffinity="com.tvhome.launcher.player"
+            android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode" />
         <!-- Botões YouTube/Netflix/Prime do controle (ver Botoes.java). Ativado em Configurações → Acessibilidade. -->

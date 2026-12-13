@@ -640,7 +640,7 @@ public class MainActivity extends Activity {
         if (b.pacote.startsWith(CANAL)) {
             PlayerActivity.lista = canais;
             PlayerActivity.atual = Integer.parseInt(b.pacote.substring(CANAL.length()));
-            startActivity(new Intent(this, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            startActivity(new Intent(this, PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             return;
         }
         if (CONFIG.equals(b.pacote)) {
