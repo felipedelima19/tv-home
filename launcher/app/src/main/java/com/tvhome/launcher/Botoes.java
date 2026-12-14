@@ -15,7 +15,7 @@ import android.view.accessibility.AccessibilityEvent;
  * e o botão TV abrir a entrada da Claro TV (HDMI 2).
  * Também liga e desliga o PiP da câmera (Config.BOTAO_PIP; segurado, abre a câmera em tela cheia e com som,
  * e segurado de novo fecha a tela cheia, voltando para onde a TV estava)
- * e roda o alerta de choro (Choro), que abre o PiP.
+ * e roda o alerta de choro e de "chamando" (Choro), que abre o PiP.
  * Só olha as teclas de Config.BOTOES, Config.BOTAO_TV e Config.BOTAO_PIP; todas as outras seguem normalmente (return false).
  */
 public class Botoes extends AccessibilityService {
@@ -34,12 +34,20 @@ public class Botoes extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         if (Config.CHORO_ATIVO && choro == null) {
-            choro = new Choro(this, () -> {
-                if (pip == null) pip = new Pip(this);
-                pip.alertar();
+            choro = new Choro(this, new Choro.Aviso() {
+                @Override
+                public void chorando() { pip().alertar(); }
+
+                @Override
+                public void chamando() { pip().alertarChamando(); }
             });
             choro.iniciar();
         }
+    }
+
+    private Pip pip() {
+        if (pip == null) pip = new Pip(this);
+        return pip;
     }
 
     private static String pacote(int tecla) {

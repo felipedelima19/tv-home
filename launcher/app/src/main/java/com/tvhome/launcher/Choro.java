@@ -31,10 +31,16 @@ import java.util.Locale;
  * Para gastar pouco, só roda o modelo quando há som acima de Config.CHORO_SILENCIO_DB, e para com a tela desligada.
  */
 final class Choro implements OuvidoCamera.Saida {
-    interface Aviso { void chorando(); }
+    interface Aviso {
+        void chorando();
+        /** Voz de criança depois de um tempo de silêncio: acordou e está chamando. */
+        void chamando();
+    }
 
     private static final int TAXA = 16000, JANELA = 15600, PASSO = 8000; // análise a cada 0,5 s
     private static final int[] CLASSES = {19, 20, 21};
+    // "Child speech, kid speaking", "Babbling", "Shout", "Yell", "Children shouting"
+    private static final int[] VOZ = {1, 4, 6, 9, 10};
     private static final long HISTORICO_MAX = 3_000_000; // bytes; o anterior vira choro.1.txt
     private static final String TAG = "TvHomeChoro";
 
@@ -48,6 +54,8 @@ final class Choro implements OuvidoCamera.Saida {
     private final boolean[] historico = new boolean[Config.CHORO_JANELAS_VISTAS];
     private int pos = 0;
     private long ultimoAviso = 0;
+    private final boolean[] historicoVoz = new boolean[Config.CHORO_JANELAS_VISTAS];
+    private long ultimaVoz = 0, acordouEm = 0;
     private double maiorDb = -200;
     private int analises = 0;
     private Interpreter modelo;
@@ -161,7 +169,7 @@ final class Choro implements OuvidoCamera.Saida {
         double soma = 0;
         for (float v : som) soma += v * v;
         double db = 10 * Math.log10(soma / JANELA + 1e-12);
-        float nota = 0f;
+        float nota = 0f, voz = 0f;
         maiorDb = Math.max(maiorDb, db);
         if (++analises >= 120) { // a cada minuto: mostra que o som está chegando e o nível do quarto
             Log.i(TAG, String.format(Locale.ROOT, "último minuto: som mais alto %.0f dB", maiorDb));
@@ -174,9 +182,12 @@ final class Choro implements OuvidoCamera.Saida {
             System.arraycopy(som, 0, e, JANELA - fim, fim);
             modelo.run(entrada, saida);
             // a saída tem uma linha por quadro do modelo; fica com a maior nota de choro
-            for (float[] linha : saida) for (int k : CLASSES) nota = Math.max(nota, linha[k]);
-            Log.i(TAG, String.format(Locale.ROOT, "som %.0f dB, choro %.2f", db, nota)); // para calibrar
-            anotar(String.format(Locale.ROOT, "%s  %4.0f dB  choro %.2f  %s", hora.format(new Date()), db, nota, principais(3)));
+            for (float[] linha : saida) {
+                for (int k : CLASSES) nota = Math.max(nota, linha[k]);
+                for (int k : VOZ) voz = Math.max(voz, linha[k]);
+            }
+            Log.i(TAG, String.format(Locale.ROOT, "som %.0f dB, choro %.2f, voz %.2f", db, nota, voz)); // para calibrar
+            anotar(String.format(Locale.ROOT, "%s  %4.0f dB  choro %.2f  voz %.2f  %s", hora.format(new Date()), db, nota, voz, principais(3)));
         }
         historico[pos] = nota >= Config.CHORO_LIMIAR;
         pos = (pos + 1) % historico.length;
@@ -185,10 +196,37 @@ final class Choro implements OuvidoCamera.Saida {
         long agora = System.currentTimeMillis();
         if (sim >= Config.CHORO_JANELAS_MINIMAS && agora - ultimoAviso > Config.CHORO_INTERVALO_MS) {
             ultimoAviso = agora;
+            acordouEm = 0; // o choro já avisou
             java.util.Arrays.fill(historico, false);
             Log.i(TAG, "CHORO detectado (" + sim + " de " + historico.length + " janelas)");
-            anotar(hora.format(new Date()) + "  >>> ALERTA na TV");
+            anotar(hora.format(new Date()) + "  >>> ALERTA na TV: chorando");
             principal.post(aviso::chorando);
+        }
+        chamado(voz >= Config.CHAMADO_LIMIAR || nota >= Config.CHORO_LIMIAR, agora);
+    }
+
+    /**
+     * Alerta "chamando": voz de criança (VOZ) em CHORO_JANELAS_MINIMAS das últimas análises, logo depois de pelo
+     * menos CHAMADO_SILENCIO_ANTES_MS sem a voz dela. Assim avisa quando ela acorda, e não a cada palavra enquanto
+     * brinca acordada.
+     */
+    private void chamado(boolean temVoz, long agora) {
+        if (!Config.CHAMADO_ATIVO) return;
+        historicoVoz[pos == 0 ? historicoVoz.length - 1 : pos - 1] = temVoz;
+        if (temVoz) {
+            if (agora - ultimaVoz > Config.CHAMADO_SILENCIO_ANTES_MS) acordouEm = agora;
+            ultimaVoz = agora;
+        }
+        if (acordouEm == 0) return;
+        if (agora - acordouEm > 2 * 60_000L) { acordouEm = 0; return; } // foi só um barulho solto
+        int sim = 0;
+        for (boolean h : historicoVoz) if (h) sim++;
+        if (sim >= Config.CHORO_JANELAS_MINIMAS) {
+            acordouEm = 0;
+            java.util.Arrays.fill(historicoVoz, false);
+            Log.i(TAG, "VOZ depois de silêncio (" + sim + " de " + historicoVoz.length + " janelas)");
+            anotar(hora.format(new Date()) + "  >>> ALERTA na TV: chamando");
+            principal.post(aviso::chamando);
         }
     }
 

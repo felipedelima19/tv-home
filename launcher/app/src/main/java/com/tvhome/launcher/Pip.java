@@ -178,22 +178,27 @@ final class Pip {
      * Alerta de choro. PiP fechado: abre marcado em vermelho e fecha sozinho depois de ALERTA_MS.
      * PiP já aberto: fica vermelho por ALERTA_MS e volta ao normal, continuando aberto.
      */
-    void alertar() {
+    void alertar() { alertar("chorando", 0xFFFF3B30); }
+
+    /** Alerta de voz depois de silêncio (Choro.Aviso.chamando), em laranja. */
+    void alertarChamando() { alertar("chamando", 0xFFFF9500); }
+
+    private void alertar(String oQue, int cor) {
         boolean estavaAberto = aberto();
         abrir();
         if (!aberto()) return;
         h.removeCallbacks(fecharAlerta);
         h.removeCallbacks(normal);
-        marcarChorando();
+        marcar(oQue, cor);
         h.postDelayed(estavaAberto ? normal : fecharAlerta, ALERTA_MS);
     }
 
-    private void marcarChorando() {
-        nome.setText(nomeCamera + " chorando");
-        bolinha.setColor(0xFFFF3B30);
+    private void marcar(String oQue, int cor) {
+        nome.setText(nomeCamera + " " + oQue);
+        bolinha.setColor(cor);
         GradientDrawable borda = new GradientDrawable();
         borda.setCornerRadius(Ui.px(20));
-        borda.setStroke(Ui.px(6), 0xFFFF3B30);
+        borda.setStroke(Ui.px(6), cor);
         janela.setForeground(borda);
     }
 
