@@ -318,11 +318,6 @@ public class MainActivity extends Activity {
         if (banTv != null) tv.comBanner(banTv);
         else tv.comDesenho(Desenhos.tv(), Config.TV_ABERTA_NOME);
         adicionarBloco(tv);
-        if (Config.CHORO_ATIVO) {
-            blocoSono = new Bloco(this, SONO, "Dormindo");
-            mostrarSono();
-            adicionarBloco(blocoSono);
-        }
         boolean comCanais = intencao(Config.CANAIS_DEPOIS_DE) == null;
         if (comCanais) adicionarCanais();
         for (String[] a : APPS) {
@@ -337,6 +332,11 @@ public class MainActivity extends Activity {
         if (!comCanais) adicionarCanais();
         Bloco tudo = new Bloco(this, null, "Apps").comDesenho(Desenhos.grade(), "Apps");
         adicionarBloco(tudo);
+        if (Config.CHORO_ATIVO) {
+            blocoSono = new Bloco(this, SONO, "Dormindo");
+            mostrarSono();
+            adicionarBloco(blocoSono);
+        }
         Bloco cfg = new Bloco(this, CONFIG, "Configurações").comDesenho(Desenhos.engrenagem(), "Configurações");
         adicionarBloco(cfg);
         FrameLayout.LayoutParams lp = Ui.em(-2, -2, 120, 1080 - 100 - 127);
@@ -634,11 +634,30 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    /** Bloco "dormindo": lua com os alertas ligados (até Config.SONO_FIM_HORA), sol com eles desligados. */
+    /**
+     * Bloco "dormindo": foto dela dormindo com os alertas ligados (até Config.SONO_FIM_HORA), acordada com eles
+     * desligados. As fotos ficam em assets/sono/ (fora do git); sem elas, lua e sol.
+     */
     private void mostrarSono() {
         if (blocoSono == null) return;
-        if (Sono.ativo(this)) blocoSono.comDesenho(Desenhos.lua(), "Dormindo");
+        boolean dormindo = Sono.ativo(this);
+        Bitmap foto = fotoSono(dormindo ? "dormindo" : "acordada");
+        if (foto != null) blocoSono.comBanner(foto);
+        else if (dormindo) blocoSono.comDesenho(Desenhos.lua(), "Dormindo");
         else blocoSono.comDesenho(Desenhos.sol(), "Acordada");
+    }
+
+    private final java.util.Map<String, Bitmap> fotosSono = new java.util.HashMap<>();
+
+    private Bitmap fotoSono(String nome) {
+        if (!fotosSono.containsKey(nome)) {
+            Bitmap b = null;
+            try (java.io.InputStream in = getAssets().open("sono/" + nome + ".jpg")) {
+                b = android.graphics.BitmapFactory.decodeStream(in);
+            } catch (Exception ignored) {}
+            fotosSono.put(nome, b);
+        }
+        return fotosSono.get(nome);
     }
 
     private void abrir(Bloco b) {

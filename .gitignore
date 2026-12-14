@@ -6,3 +6,5 @@ retroarch/cheats/
 *.apk
 launcher/segredos.properties
 __pycache__/
+# fotos da família no bloco Dormindo/Acordada (repo público: não versionar)
+launcher/app/src/main/assets/sono/

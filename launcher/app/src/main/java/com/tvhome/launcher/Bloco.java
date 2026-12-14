@@ -59,7 +59,7 @@ final class Bloco extends View {
         setElevation(Ui.px(10));
     }
 
-    Bloco comBanner(Bitmap b) { imagem = b; return this; }
+    Bloco comBanner(Bitmap b) { imagem = b; invalidate(); return this; }
 
     Bloco comLogo(Bitmap b, String texto) { imagem = semMargem(b); logo = true; rotulo = texto; invalidate(); return this; }
 
