@@ -5,6 +5,9 @@ import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
@@ -28,6 +31,7 @@ import androidx.media3.exoplayer.rtsp.RtspMediaSource;
  * A TCL não tem o PiP do Android; aqui é uma janela do serviço de acessibilidade (Botoes), que pode
  * desenhar por cima de tudo sem outra permissão. Não pega foco nem teclas: o controle continua no app de baixo.
  * Usa a imagem menor da câmera (stream2 na Tapo), sem som, para pesar pouco.
+ * Se a imagem parar (câmera ou Wi-Fi caiu), reconecta sozinho em vez de ficar no último quadro.
  */
 final class Pip {
     private static final int LARGURA = 560, ALTURA = 315, MARGEM = 48; // na grade de 1920×1080
@@ -39,6 +43,27 @@ final class Pip {
     private GradientDrawable bolinha;
     private String nomeCamera;
     private ExoPlayer player;
+    private Canais.Canal cam;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private volatile long ultimoQuadro;
+    private static final long PARADO_MS = 10_000, ALERTA_MS = 10_000;
+
+    /** A cada 5 s: sem quadro novo há PARADO_MS, recomeça a conexão. */
+    private final Runnable vigia = new Runnable() {
+        @Override
+        public void run() {
+            if (player == null) return;
+            if (SystemClock.elapsedRealtime() - ultimoQuadro > PARADO_MS) {
+                Log.w("TvHome", "PiP: imagem parada, reconectando");
+                aviso.setText("Reconectando…");
+                Ui.mostrar(aviso, true);
+                conectar();
+            }
+            h.postDelayed(this, 5000);
+        }
+    };
+    private final Runnable fecharAlerta = this::fechar;
+    private final Runnable normal = this::marcarNormal;
 
     Pip(Context c) {
         ctx = c;
@@ -54,7 +79,7 @@ final class Pip {
 
     void abrir() {
         if (aberto()) return;
-        Canais.Canal cam = camera();
+        cam = camera();
         if (cam == null) { Log.w("TvHome", "PiP: câmera \"" + Config.PIP_CAMERA + "\" não configurada"); return; }
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
         Ui.escala = Math.max(dm.widthPixels, dm.heightPixels) / 1920f;
@@ -115,11 +140,21 @@ final class Pip {
             return;
         }
 
+        conectar();
+        h.postDelayed(vigia, 5000);
+    }
+
+    /** (Re)abre o RTSP da câmera no player da janela. */
+    private void conectar() {
+        TextureView video = (TextureView) janela.getChildAt(0);
+        if (player != null) player.release();
+        ultimoQuadro = SystemClock.elapsedRealtime(); // dá PARADO_MS para a primeira imagem chegar
         player = new ExoPlayer.Builder(ctx)
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(800, 2500, 300, 300).build())
                 .build();
         player.setVolume(0f);
         player.setVideoTextureView(video);
+        player.setVideoFrameMetadataListener((pts, quando, formato, mf) -> ultimoQuadro = SystemClock.elapsedRealtime());
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int estado) {
@@ -139,10 +174,21 @@ final class Pip {
         player.setPlayWhenReady(true);
     }
 
-    /** Alerta de choro: abre (se estiver fechado) e marca em vermelho, até ser fechado pelo botão. */
+    /**
+     * Alerta de choro. PiP fechado: abre marcado em vermelho e fecha sozinho depois de ALERTA_MS.
+     * PiP já aberto: fica vermelho por ALERTA_MS e volta ao normal, continuando aberto.
+     */
     void alertar() {
+        boolean estavaAberto = aberto();
         abrir();
         if (!aberto()) return;
+        h.removeCallbacks(fecharAlerta);
+        h.removeCallbacks(normal);
+        marcarChorando();
+        h.postDelayed(estavaAberto ? normal : fecharAlerta, ALERTA_MS);
+    }
+
+    private void marcarChorando() {
         nome.setText(nomeCamera + " chorando");
         bolinha.setColor(0xFFFF3B30);
         GradientDrawable borda = new GradientDrawable();
@@ -151,7 +197,17 @@ final class Pip {
         janela.setForeground(borda);
     }
 
+    private void marcarNormal() {
+        if (!aberto()) return;
+        nome.setText(nomeCamera);
+        bolinha.setColor(0xFF34C759);
+        janela.setForeground(null);
+    }
+
     void fechar() {
+        h.removeCallbacks(vigia);
+        h.removeCallbacks(fecharAlerta);
+        h.removeCallbacks(normal);
         if (player != null) { player.release(); player = null; }
         if (janela != null) {
             try { wm.removeView(janela); } catch (Exception ignored) {}
