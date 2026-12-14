@@ -64,6 +64,8 @@ final class Pip {
     };
     private final Runnable fecharAlerta = this::fechar;
     private final Runnable normal = this::marcarNormal;
+    /** O PiP foi aberto por um alerta (e não pelo botão): fecha sozinho quando o alerta acaba. */
+    private boolean abertoPeloAlerta;
 
     Pip(Context c) {
         ctx = c;
@@ -175,8 +177,8 @@ final class Pip {
     }
 
     /**
-     * Alerta de choro. PiP fechado: abre marcado em vermelho e fecha sozinho depois de ALERTA_MS.
-     * PiP já aberto: fica vermelho por ALERTA_MS e volta ao normal, continuando aberto.
+     * Alerta de choro. PiP fechado: abre marcado em vermelho e fecha sozinho depois de ALERTA_MS; outro alerta
+     * nesse meio tempo recomeça a contagem. PiP já aberto: fica vermelho por ALERTA_MS e volta ao normal, continuando aberto.
      */
     void alertar() { alertar("chorando", 0xFFFF3B30); }
 
@@ -184,13 +186,13 @@ final class Pip {
     void alertarChamando() { alertar("chamando", 0xFFFF9500); }
 
     private void alertar(String oQue, int cor) {
-        boolean estavaAberto = aberto();
+        if (!aberto()) abertoPeloAlerta = true;
         abrir();
-        if (!aberto()) return;
+        if (!aberto()) { abertoPeloAlerta = false; return; }
         h.removeCallbacks(fecharAlerta);
         h.removeCallbacks(normal);
         marcar(oQue, cor);
-        h.postDelayed(estavaAberto ? normal : fecharAlerta, ALERTA_MS);
+        h.postDelayed(abertoPeloAlerta ? fecharAlerta : normal, ALERTA_MS);
     }
 
     private void marcar(String oQue, int cor) {
@@ -210,6 +212,7 @@ final class Pip {
     }
 
     void fechar() {
+        abertoPeloAlerta = false;
         h.removeCallbacks(vigia);
         h.removeCallbacks(fecharAlerta);
         h.removeCallbacks(normal);

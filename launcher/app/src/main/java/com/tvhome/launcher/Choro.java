@@ -55,7 +55,6 @@ final class Choro implements OuvidoCamera.Saida {
     private int pos = 0;
     private long ultimoAviso = 0;
     private final boolean[] historicoVoz = new boolean[Config.CHORO_JANELAS_VISTAS];
-    private long ultimaVoz = 0, acordouEm = 0;
     private double maiorDb = -200;
     private int analises = 0;
     private Interpreter modelo;
@@ -194,37 +193,31 @@ final class Choro implements OuvidoCamera.Saida {
         int sim = 0;
         for (boolean h : historico) if (h) sim++;
         long agora = System.currentTimeMillis();
-        if (sim >= Config.CHORO_JANELAS_MINIMAS && agora - ultimoAviso > Config.CHORO_INTERVALO_MS) {
+        boolean dormindo = Sono.ativo(ctx);
+        if (sim >= Config.CHORO_JANELAS_MINIMAS && dormindo && agora - ultimoAviso > Config.CHORO_INTERVALO_MS) {
             ultimoAviso = agora;
-            acordouEm = 0; // o choro já avisou
             java.util.Arrays.fill(historico, false);
+            java.util.Arrays.fill(historicoVoz, false); // o choro já avisou; não avisa "chamando" junto
             Log.i(TAG, "CHORO detectado (" + sim + " de " + historico.length + " janelas)");
             anotar(hora.format(new Date()) + "  >>> ALERTA na TV: chorando");
             principal.post(aviso::chorando);
         }
-        chamado(voz >= Config.CHAMADO_LIMIAR || nota >= Config.CHORO_LIMIAR, agora);
+        chamado(voz >= Config.CHAMADO_LIMIAR || nota >= Config.CHORO_LIMIAR, agora, dormindo);
     }
 
     /**
-     * Alerta "chamando": voz de criança (VOZ) em CHORO_JANELAS_MINIMAS das últimas análises, logo depois de pelo
-     * menos CHAMADO_SILENCIO_ANTES_MS sem a voz dela. Assim avisa quando ela acorda, e não a cada palavra enquanto
-     * brinca acordada.
+     * Alerta "chamando": voz de criança (VOZ) em CHORO_JANELAS_MINIMAS das últimas análises. Avisa toda vez que
+     * acontece (no máximo um aviso a cada CHORO_INTERVALO_MS, contando os de choro), só com "dormindo" ligado.
      */
-    private void chamado(boolean temVoz, long agora) {
-        if (!Config.CHAMADO_ATIVO) return;
+    private void chamado(boolean temVoz, long agora, boolean dormindo) {
         historicoVoz[pos == 0 ? historicoVoz.length - 1 : pos - 1] = temVoz;
-        if (temVoz) {
-            if (agora - ultimaVoz > Config.CHAMADO_SILENCIO_ANTES_MS) acordouEm = agora;
-            ultimaVoz = agora;
-        }
-        if (acordouEm == 0) return;
-        if (agora - acordouEm > 2 * 60_000L) { acordouEm = 0; return; } // foi só um barulho solto
+        if (!Config.CHAMADO_ATIVO || !dormindo || agora - ultimoAviso <= Config.CHORO_INTERVALO_MS) return;
         int sim = 0;
         for (boolean h : historicoVoz) if (h) sim++;
         if (sim >= Config.CHORO_JANELAS_MINIMAS) {
-            acordouEm = 0;
+            ultimoAviso = agora;
             java.util.Arrays.fill(historicoVoz, false);
-            Log.i(TAG, "VOZ depois de silêncio (" + sim + " de " + historicoVoz.length + " janelas)");
+            Log.i(TAG, "VOZ detectada (" + sim + " de " + historicoVoz.length + " janelas)");
             anotar(hora.format(new Date()) + "  >>> ALERTA na TV: chamando");
             principal.post(aviso::chamando);
         }

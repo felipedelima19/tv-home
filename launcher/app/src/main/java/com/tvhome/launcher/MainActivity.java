@@ -43,7 +43,9 @@ public class MainActivity extends Activity {
     private static final String[][] APPS = Config.APPS;
     /** Marcador do bloco que abre as configurações da TV. */
     private static final String CONFIG = "#config";
-    /** Marcador do bloco que libera memória. */
+    /** Marcador do bloco "dormindo" (Sono): liga/desliga os alertas de choro e chamando. */
+    private static final String SONO = "#sono";
+    private Bloco blocoSono;
     /** Marcador do bloco que abre a TV na entrada de Config.TV_ABERTA_ENTRADA. */
     private static final String TV_ABERTA = "#tvaberta";
     private final List<Canais.Canal> cameras = Cameras.todas();
@@ -316,6 +318,11 @@ public class MainActivity extends Activity {
         if (banTv != null) tv.comBanner(banTv);
         else tv.comDesenho(Desenhos.tv(), Config.TV_ABERTA_NOME);
         adicionarBloco(tv);
+        if (Config.CHORO_ATIVO) {
+            blocoSono = new Bloco(this, SONO, "Dormindo");
+            mostrarSono();
+            adicionarBloco(blocoSono);
+        }
         boolean comCanais = intencao(Config.CANAIS_DEPOIS_DE) == null;
         if (comCanais) adicionarCanais();
         for (String[] a : APPS) {
@@ -627,8 +634,21 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /** Bloco "dormindo": lua com os alertas ligados (até Config.SONO_FIM_HORA), sol com eles desligados. */
+    private void mostrarSono() {
+        if (blocoSono == null) return;
+        if (Sono.ativo(this)) blocoSono.comDesenho(Desenhos.lua(), "Dormindo");
+        else blocoSono.comDesenho(Desenhos.sol(), "Acordada");
+    }
+
     private void abrir(Bloco b) {
         if (b.pacote == null) { abrirTodos(); return; }
+        if (SONO.equals(b.pacote)) {
+            if (Sono.ativo(this)) Sono.desligar(this);
+            else Sono.ligar(this);
+            mostrarSono();
+            return;
+        }
         if (TV_ABERTA.equals(b.pacote)) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW,
@@ -1007,6 +1027,7 @@ public class MainActivity extends Activity {
             hora.setText(new SimpleDateFormat("HH:mm", BR).format(agora));
             String d = new SimpleDateFormat("EEEE, d 'de' MMMM", BR).format(agora);
             data.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1));
+            if (System.currentTimeMillis() / 1000 % 60 == 0) mostrarSono(); // às 9:00 volta para "Acordada" sozinho
             h.postDelayed(this, 1000 - (System.currentTimeMillis() % 1000) + 5);
         }
     };
@@ -1237,6 +1258,7 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         h.post(relogio);
+        mostrarSono();
         h.post(cicloClima);
         h.post(cicloAgenda);
         h.post(cicloAlbum);

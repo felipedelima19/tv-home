@@ -147,6 +147,43 @@ final class Desenhos {
         };
     }
 
+    /** Lua crescente cheia: "dormindo" ligado. */
+    static Drawable lua() {
+        return new Base() {
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float r = b.width() * 0.44f, cx = b.exactCenterX(), cy = b.exactCenterY();
+                android.graphics.Path lua = new android.graphics.Path();
+                lua.addCircle(cx, cy, r, android.graphics.Path.Direction.CW);
+                android.graphics.Path corte = new android.graphics.Path();
+                corte.addCircle(cx + r * 0.55f, cy - r * 0.35f, r * 0.85f, android.graphics.Path.Direction.CW);
+                lua.op(corte, android.graphics.Path.Op.DIFFERENCE);
+                p.setStyle(Paint.Style.FILL);
+                c.drawPath(lua, p);
+            }
+        };
+    }
+
+    /** Sol com raios: "dormindo" desligado. */
+    static Drawable sol() {
+        return new Base() {
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float r = b.width() / 2f, cx = b.exactCenterX(), cy = b.exactCenterY();
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(r * 0.14f);
+                c.drawCircle(cx, cy, r * 0.42f, p);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI / 4 * i;
+                    c.drawLine(cx + (float) Math.cos(a) * r * 0.66f, cy + (float) Math.sin(a) * r * 0.66f,
+                            cx + (float) Math.cos(a) * r * 0.92f, cy + (float) Math.sin(a) * r * 0.92f, p);
+                }
+            }
+        };
+    }
+
     private abstract static class Base extends Drawable {
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 

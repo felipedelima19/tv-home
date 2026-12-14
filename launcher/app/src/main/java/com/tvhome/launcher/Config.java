@@ -57,14 +57,15 @@ final class Config {
     static final int CHORO_JANELAS_VISTAS = 8;
     static final int CHORO_JANELAS_MINIMAS = 3;
     static final double CHORO_SILENCIO_DB = -50;
-    static final long CHORO_INTERVALO_MS = 3 * 60_000L; // depois de um aviso, espera antes de avisar de novo
+    static final long CHORO_INTERVALO_MS = 10_000L; // entre um aviso e outro (choro ou chamando), o tempo do alerta na tela
     /**
      * Alerta "chamando": voz de criança (fala, balbucio, grito) com nota ≥ CHAMADO_LIMIAR em CHORO_JANELAS_MINIMAS
-     * das últimas análises, depois de pelo menos CHAMADO_SILENCIO_ANTES_MS sem a voz dela (acordou).
+     * das últimas análises. Avisa toda vez, como o choro, mas só com "dormindo" ligado na home (Sono).
      */
     static final boolean CHAMADO_ATIVO = true;
     static final float CHAMADO_LIMIAR = 0.25f;
-    static final long CHAMADO_SILENCIO_ANTES_MS = 15 * 60_000L;
+    /** "Gabriela dormindo" (bloco na home) desliga sozinho nesta hora da manhã. */
+    static final int SONO_FIM_HORA = 9;
 
     /** Abaixo disto (MB livres), a home fecha sozinha os apps parados em segundo plano ao voltar para o Início. */
     static final int MEMORIA_MINIMA_MB = 500;
